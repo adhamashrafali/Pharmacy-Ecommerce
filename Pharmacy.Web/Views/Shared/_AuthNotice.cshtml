@@ -1,0 +1,2 @@
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment HostEnvironment
+@if(HostEnvironment.IsDevelopment()){<p class="alert alert-info">@Ui.T("تجربة تطوير فقط. الحسابات مؤقتة ولا تُرسل رسائل بريد أو SMS.","Development demo only. Accounts are temporary; no email or SMS is sent.")</p>}

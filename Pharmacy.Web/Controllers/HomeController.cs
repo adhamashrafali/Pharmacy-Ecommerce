@@ -1,14 +1,15 @@
+using Pharmacy.DAL.Enums;
 using Microsoft.AspNetCore.Mvc;
 using Pharmacy.Web.Models;
 using System.Diagnostics;
 
 namespace Pharmacy.Web.Controllers
 {
-    public class HomeController : Controller
+    public class HomeController(Pharmacy.Web.Services.IPharmacyUiService service) : Controller
     {
         public IActionResult Index()
         {
-            return View();
+            return View(service.State.Products.Where(p => p.IsActive).Take(4).ToList());
         }
 
         public IActionResult Privacy()

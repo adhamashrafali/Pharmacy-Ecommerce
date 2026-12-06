@@ -12,4 +12,7 @@ public partial class WishlistItem
     public DateTime AddedAt { get; set; }
 
     public virtual Product Product { get; set; } = null!;
+
+    public virtual ApplicationUser Customer { get; set; }
+    = null!;
 }

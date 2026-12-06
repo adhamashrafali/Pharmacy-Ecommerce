@@ -1,0 +1,3 @@
+@model List<OrderVm>
+@{ViewData["Title"]=Ui.T("طلباتي","My orders");}
+<partial name="_AccountNav" /><h1>@ViewData["Title"]</h1><partial name="_OrderTable" model="Model" />

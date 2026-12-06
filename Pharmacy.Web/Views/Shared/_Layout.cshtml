@@ -1,50 +1,38 @@
-﻿<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - Pharmacy.Web</title>
-    <script type="importmap"></script>
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/Pharmacy.Web.styles.css" asp-append-version="true" />
-</head>
+@{ var path = Context.Request.Path + Context.Request.QueryString; }
+<!DOCTYPE html>
+<html lang="@(Ui.Arabic ? "ar" : "en")" dir="@(Ui.Arabic ? "rtl" : "ltr")">
+<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>@ViewData["Title"] · PharmaCare</title>
+<link rel="stylesheet" href="~/lib/bootstrap/dist/css/@(Ui.Arabic ? "bootstrap.rtl.min.css" : "bootstrap.min.css")" />
+<link rel="stylesheet" href="~/lib/leaflet/leaflet.css" />
+<link rel="stylesheet" href="~/css/delivery-map.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/site.css" asp-append-version="true" /></head>
 <body>
-    <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-            <div class="container-fluid">
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">Pharmacy.Web</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Toggle navigation">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
-                        </li>
-                    </ul>
-                </div>
-            </div>
-        </nav>
-    </header>
-    <div class="container">
-        <main role="main" class="pb-3">
-            @RenderBody()
-        </main>
-    </div>
-
-    <footer class="border-top footer text-muted">
-        <div class="container">
-            &copy; 2026 - Pharmacy.Web - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
-        </div>
-    </footer>
-    <script src="~/lib/jquery/dist/jquery.min.js"></script>
-    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="~/js/site.js" asp-append-version="true"></script>
-    @await RenderSectionAsync("Scripts", required: false)
-</body>
-</html>
+<a class="skip-link" href="#main">@Ui.T("انتقل إلى المحتوى","Skip to content")</a>
+<div class="topline"><div class="shell"><span>✚ @Ui.T("صحتك أولويتنا، كل يوم","Your wellbeing. Our everyday priority.")</span><span>@Ui.T("الدفع عند الاستلام","Cash on delivery")</span></div></div>
+<header>
+<div class="shell masthead">
+<a class="brand" href="/"><span class="brand-mark">✚</span><span>PharmaCare<small>@Ui.T("صيدلية فارما كير","Your everyday pharmacy")</small></span></a>
+<form class="search" action="/Store"><label class="visually-hidden" for="global-search">@Ui.T("بحث","Search")</label><input id="global-search" name="q" placeholder="@Ui.T("ابحث عن الأدوية أو المنتجات…","Search medicines or everyday essentials…")" /><button aria-label="@Ui.T("بحث","Search")">⌕</button></form>
+<div class="header-actions">
+<form method="post" asp-area="" asp-controller="Store" asp-action="Language"><input type="hidden" name="language" value="@(Ui.Arabic ? "en" : "ar")" /><input type="hidden" name="returnUrl" value="@path" /><button class="plain language">◎ @(Ui.Arabic ? "EN" : "العربية")</button></form>
+<a href="/Account" aria-label="@Ui.T("حسابي","My account")">♙ <span>@Ui.T("حسابي","Account")</span></a>
+<a href="/Store/Wishlist" aria-label="@Ui.T("المفضلة","Wishlist")">♡<sup>@Pharmacy.State.Wishlist.Count</sup></a>
+<a href="/Store/Cart" aria-label="@Ui.T("السلة","Cart")">🛒<sup>@Pharmacy.Cart().Lines.Sum(x=>x.Quantity)</sup></a>
+</div></div>
+<nav class="shell category-nav" aria-label="@Ui.T("القائمة الرئيسية","Main navigation")">
+<a class="@(Context.Request.Path == "/" ? "selected" : "")" href="/">@Ui.T("الرئيسية","Home")</a>
+<a href="/Store">@Ui.T("كل المنتجات","All products")</a><a href="/Checkout/Prescription">@Ui.T("رفع وصفة","Upload prescription")</a><a href="/Checkout/RequestProduct">@Ui.T("طلب منتج","Request product")</a>
+@foreach(var c in Pharmacy.Categories){<a href="/Store?category=@c.Id">@Ui.T(c.NameAr,c.NameEn)</a>}
+</nav></header>
+<div class="demo-strip shell">@if(User.Identity?.IsAuthenticated==true){<span>@User.Identity.Name</span>@if(!User.IsInRole("Customer")){<a href="/@(User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value)/Dashboard">@Ui.T("مساحة العمل","Workspace")</a>}<a href="/Auth/ChangePassword">@Ui.T("كلمة المرور","Password")</a><a href="/Auth/PhoneVerification">@Ui.T("تأكيد الهاتف","Verify phone")</a><form method="post" asp-area="" asp-controller="Auth" asp-action="Logout"><button class="plain">@Ui.T("تسجيل الخروج","Logout")</button></form>}else{<a href="/Auth/Login">@Ui.T("تسجيل الدخول","Sign in")</a><a href="/Auth/Register">@Ui.T("إنشاء حساب عميل","Create customer account")</a>}</div>
+<main id="main" class="shell main-content">
+@if(TempData["Message"] is string message){<div class="alert alert-success" role="status">@message</div>}
+@RenderBody()
+</main>
+<footer><div class="shell footer-grid"><div class="brand"><span class="brand-mark">✚</span><span>PharmaCare<small>@Ui.T("رعاية تستحق الثقة","Care you can count on")</small></span></div><div><strong>@Ui.T("كل ما تحتاجه لصحتك","Your wellbeing, all in one place")</strong><p>@Ui.T("الأدوية والعناية اليومية، أقرب إليك.","Medicines and everyday care, closer to you.")</p></div><div><a href="/Account/Orders">@Ui.T("طلباتي","My orders")</a> · <a href="/Account/Request">@Ui.T("طلب منتج","Request a product")</a><p>© @DateTime.Now.Year PharmaCare</p></div></div></footer>
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script><script src="~/js/site.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts",required:false)
+<script src="~/lib/leaflet/leaflet.js"></script>
+<script src="~/js/delivery-map.js" asp-append-version="true"></script>
+</body></html>

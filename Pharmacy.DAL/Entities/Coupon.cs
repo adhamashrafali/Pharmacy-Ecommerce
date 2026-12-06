@@ -1,4 +1,5 @@
-﻿using System;
+using Pharmacy.DAL.Enums;
+using System;
 using System.Collections.Generic;
 
 namespace Pharmacy.DAL.Entities;
@@ -13,7 +14,7 @@ public partial class Coupon
 
     public string? Description { get; set; }
 
-    public string DiscountType { get; set; } = null!;
+    public DiscountType DiscountType { get; set; }
 
     public decimal DiscountValue { get; set; }
 
@@ -32,4 +33,5 @@ public partial class Coupon
     public bool IsActive { get; set; }
 
     public virtual ICollection<Order> Orders { get; set; } = new List<Order>();
+    public virtual ICollection<CouponUsage> CouponUsages { get; set; } = new List<CouponUsage>();
 }

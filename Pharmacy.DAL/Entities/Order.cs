@@ -1,4 +1,5 @@
-﻿using System;
+using Pharmacy.DAL.Enums;
+using System;
 using System.Collections.Generic;
 
 namespace Pharmacy.DAL.Entities;
@@ -13,11 +14,11 @@ public partial class Order
 
     public Guid? DriverId { get; set; }
 
-    public string OrderType { get; set; } = null!;
+    public OrderType OrderType { get; set; }
 
-    public string Status { get; set; } = null!;
+    public OrderStatus Status { get; set; } = OrderStatus.PendingReview;
 
-    public string UnavailablePolicy { get; set; } = null!;
+    public UnavailablePolicy UnavailablePolicy { get; set; }
 
     public int ZoneId { get; set; }
 
@@ -51,15 +52,12 @@ public partial class Order
 
     public decimal Longitude { get; set; }
 
-    public string ZoneReview { get; set; } = null!;
-
     public long? CouponId { get; set; }
 
     public string? CouponCodeSnapshot { get; set; }
 
     public decimal? Subtotal { get; set; }
 
-    public decimal? DirectDiscount { get; set; }
 
     public decimal? CouponDiscount { get; set; }
 
@@ -75,20 +73,25 @@ public partial class Order
 
     public string? CancellationReason { get; set; }
 
-    public byte[] Version { get; set; } = null!;
+    public virtual Coupon? Coupon { get; set; }
 
-    public virtual Coupon Coupon { get; set; } = null!;
-
-    public virtual ICollection<CouponUsage> CouponUsages { get; set; } = new List<CouponUsage>();
+    public virtual CouponUsage? CouponUsage { get; set; }
 
     public virtual ICollection<OrderItem> OrderItems { get; set; } = new List<OrderItem>();
-
-
-    public virtual OrderStatusHistory? OrderStatusHistory { get; set; }
 
     public virtual ICollection<PrescriptionImage> PrescriptionImages { get; set; } = new List<PrescriptionImage>();
 
     public virtual ICollection<ProductRequest> ProductRequests { get; set; } = new List<ProductRequest>();
 
     public virtual DeliveryZone Zone { get; set; } = null!;
+
+    public virtual ApplicationUser Customer { get; set; } = null!;
+
+    public virtual ApplicationUser? Driver { get; set; }
+
+    public Guid? ReviewedBy { get; set; }
+
+    public DateTime? ReviewedAt { get; set; }
+
+    public virtual ApplicationUser? Reviewer { get; set; }
 }

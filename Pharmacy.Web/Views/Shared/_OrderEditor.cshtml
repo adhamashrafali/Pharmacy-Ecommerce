@@ -1,0 +1,30 @@
+@model OrderReviewVm
+@{ ViewData["Title"]=Ui.T("مراجعة الطلب","Review order"); }
+<h1>@ViewData["Title"] #PC-@Model.Id</h1><p><span class="status-pill">@Ui.Label(Model.Order.OrderType)</span> · @Ui.Policy(Model.Order.UnavailablePolicy)</p>
+
+<form method="post" asp-action="Review" data-review-form><input asp-for="Id" type="hidden" /><div asp-validation-summary="All" class="text-danger" role="alert"></div>
+<section class="panel section"><h2>@Ui.T("الموقع ومنطقة التوصيل","Location and delivery zone")</h2><p>@Model.Order.Address.BuildingNumber · @Model.Order.Address.Street · @Model.Order.Address.City · @Model.Order.Address.Governorate · @Model.Order.Address.Floor · @Model.Order.Address.Apartment</p><p>@Model.Order.Address.District · @Model.Order.Address.Landmark · @Model.Order.Address.Directions</p><partial name="~/Views/Shared/_DeliveryMap.cshtml" model="new DeliveryMapVm {Latitude=Model.Order.Address.Latitude,Longitude=Model.Order.Address.Longitude}" />
+<label asp-for="ZoneId">@Ui.T("منطقة التوصيل بعد المراجعة","Reviewed delivery zone")</label><select asp-for="ZoneId" class="form-select">@foreach(var zone in Model.Zones.Where(z=>z.IsActive)){<option value="@zone.Id">@Ui.T(zone.NameAr,zone.NameEn) — @Ui.Money(zone.Value)</option>}</select>
+<p class="muted">@Ui.T("راجع موقع العنوان واختر منطقة التوصيل الصحيحة قبل الحفظ.","Review the address location and select the correct delivery zone before saving.")</p></section>
+<section class="panel section"><h2>@Ui.T("المنتجات والكميات","Products and quantities")</h2>
+<p>@Ui.T("يمكن إضافة منتجات لجميع أنواع الطلبات قبل التجهيز.","Catalog products can be added to every order type before preparation.")</p>
+<label class="check-label"><input asp-for="CustomerConsentConfirmed" /> @Ui.T("حصلت على موافقة العميل على المنتجات أو الكميات الإضافية", "I obtained customer consent for added products or quantities")</label>
+@if(Model.Order.OrderType==OrderType.Manual){<label asp-for="RequestReviewNotes">@Ui.T("ملاحظات مراجعة طلب المنتج", "Product request review notes")</label><textarea asp-for="RequestReviewNotes" class="form-control" maxlength="1000"></textarea>}
+<div class="row g-2">
+<label class="col-md-6">@Ui.T("بحث بالعربية أو الإنجليزية","Search Arabic or English")<input class="form-control" type="search" data-catalog-search /></label>
+<label class="col-md-3">@Ui.T("الفئة","Category")<select class="form-select" data-category-filter><option value="">@Ui.T("الكل","All")</option>@foreach(var category in Pharmacy.Categories){<option value="@category.Id">@Ui.T(category.NameAr,category.NameEn)</option>}</select></label>
+<label class="col-md-3">@Ui.T("العلامة التجارية","Brand")<select class="form-select" data-brand-filter><option value="">@Ui.T("الكل","All")</option>@foreach(var brand in Pharmacy.State.Brands){<option value="@brand.Id">@brand.Name</option>}</select></label>
+</div><div data-review-lines>
+@for(var i=0;i<Model.Lines.Count;i++){<partial name="_OrderEditorLine" model="new OrderEditorLineVm(i,Model.Lines[i],Model.Catalog)" />}
+</div><button type="button" class="btn btn-outline-primary" data-add-review-line>@Ui.T("إضافة منتج من الكتالوج","Add catalog product")</button>
+<template data-review-template><partial name="_OrderEditorLine" model="new OrderEditorLineVm(0,new ReviewLineVm{Quantity=1},Model.Catalog)" /></template></section>
+<section class="panel summary section" aria-live="polite"><p data-editor-state>@Ui.T("احفظ التعديلات قبل مغادرة الصفحة.","Save changes before leaving this page.")</p><ul data-quote-errors class="text-danger"></ul>
+<div><span>@Ui.T("المنتجات","Subtotal")</span><b data-quote="subtotal">—</b></div>
+<div><span>@Ui.T("الكوبون","Coupon")</span><b data-quote="discount">—</b></div>
+<div><span>@Ui.T("التوصيل","Delivery")</span><b data-quote="delivery">—</b></div>
+<div class="total"><span>@Ui.T("الإجمالي","Total")</span><b data-quote="total">—</b></div></section>@if(Model.Order.CouponCodeSnapshot!=null){<section class="panel section"><p>@Ui.T("الكوبون","Coupon"): @Model.Order.CouponCodeSnapshot</p><label><input asp-for="RemoveCoupon" /> @Ui.T("إزالة الكوبون إذا لم يعد مؤهلاً","Explicitly remove coupon if no longer eligible")</label></section>}
+@if(Model.Calculation!=null){<section class="panel summary section" aria-live="polite"><h2>@Ui.T("الحساب المبدئي","Calculated preview")</h2>@if(Model.Calculation.CancelRequired){<p class="alert alert-warning">@Ui.T("منتج غير متوفر وسياسة العميل هي إلغاء الطلب. تطبيق القرار يلغي الطلب بالكامل.","An item is unavailable and the customer chose Cancel. Applying this decision cancels the entire order.")</p>}else{<div><span>@Ui.T("المنتجات","Items")</span><b>@Ui.Money(Model.Calculation.Subtotal)</b></div><div><span>@Ui.T("الكوبون","Coupon")</span><b>@Ui.Money(Model.Calculation.CouponDiscount)</b></div><div><span>@Ui.T("التوصيل","Delivery")</span><b>@Ui.Money(Model.Calculation.DeliveryFee)</b></div><div class="total"><span>@Ui.T("الدفع عند الاستلام","Cash on delivery")</span><b>@Ui.Money(Model.Calculation.Total)</b></div>}</section>}
+<div class="actions section"><button class="btn btn-outline-primary" name="command" value="calculate">@Ui.T("حساب الإجمالي","Calculate total")</button><button class="btn btn-primary" name="command" value="save">@Ui.T("حفظ التعديلات","Save changes")</button><button class="btn btn-primary" name="command" value="approve">@Ui.T("تطبيق القرار وبدء التجهيز إن كان صالحاً","Apply decision and start preparation if valid")</button></div><p class="muted">@Ui.T("يُعاد حساب المبلغ عند الاعتماد وتُثبت الأسعار. احصل على موافقة العميل هاتفياً للإضافات غير المطلوبة دون خطوة إلكترونية إضافية.","The total is recalculated on approval and prices are locked. Obtain consent for unrequested additions by phone; no extra electronic approval step.")</p></form>
+<form method="post" asp-action="Reject" class="panel section"><input name="Id" type="hidden" value="@Model.Id" /><label for="reject-reason">@Ui.T("سبب الرفض","Rejection reason")</label><textarea id="reject-reason" name="Reason" class="form-control" required maxlength="1000"></textarea><button class="btn btn-outline-danger mt-3">@Ui.T("رفض وإلغاء الطلب","Reject and cancel order")</button></form>
+
+

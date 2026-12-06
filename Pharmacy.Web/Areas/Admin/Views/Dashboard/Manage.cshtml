@@ -1,0 +1,17 @@
+@model ManagementVm
+@{ViewData["Title"]=Ui.Section(Model.Section);}
+<h1>@ViewData["Title"]</h1><div asp-validation-summary="All" class="text-danger" role="alert"></div>
+@if(Model.Section=="Brands"){
+@foreach(var row in Pharmacy.State.Brands){<partial name="_BrandForm" model="row" />}
+<details class="section"><summary>@Ui.T("إضافة علامة تجارية","Add brand")</summary><partial name="_BrandForm" model="new BrandVm()" /></details>
+}else if(Model.Section=="Categories"){
+@foreach(var row in Pharmacy.State.Categories){<partial name="_CategoryForm" model="row" />}
+<details class="section"><summary>@Ui.T("إضافة قسم","Add category")</summary><partial name="_CategoryForm" model="new CategoryVm()" /></details>
+}else if(Model.Section=="DeliveryZones"){
+@foreach(var row in Pharmacy.State.Zones){<partial name="_ZoneForm" model="row" />}
+<details class="section"><summary>@Ui.T("إضافة منطقة","Add zone")</summary><partial name="_ZoneForm" model="new ZoneVm()" /></details>
+}else if(Model.Section=="Coupons"){
+@foreach(var row in Pharmacy.State.Coupons){<partial name="_CouponForm" model="row" />}
+<details class="section"><summary>@Ui.T("إضافة كوبون","Add coupon")</summary><partial name="_CouponForm" model="new CouponVm()" /></details>
+<section class="panel section"><h2>@Ui.T("استخدام الكوبونات","Coupon usage")</h2>@foreach(var usage in Pharmacy.State.CouponUsages){<p><a href="/Admin/Dashboard/Order/@usage.OrderId">#PC-@usage.OrderId</a> · @Ui.Money(usage.AppliedAmount) · @Ui.UsageState(usage.State)</p>}</section>
+}

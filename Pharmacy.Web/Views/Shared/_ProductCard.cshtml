@@ -1,0 +1,9 @@
+@model ProductVm
+<article class="product-card">
+<div class="product-flags">
+<form method="post" asp-area="" asp-controller="Store" asp-action="Wish"><input name="id" value="@Model.Id" type="hidden" /><input name="returnUrl" value="@(Context.Request.Path+Context.Request.QueryString)" type="hidden" /><button class="heart" aria-label="@Ui.T("تبديل المفضلة","Toggle wishlist")" aria-pressed="@(Pharmacy.State.Wishlist.Contains(Model.Id) ? "true":"false")">@(Pharmacy.State.Wishlist.Contains(Model.Id) ? "♥":"♡")</button></form></div>
+<a class="product-link" href="/Store/Details/@Model.Id"><partial name="_ProductArt" model="Model" /><small>@Pharmacy.BrandName(Model.BrandId)</small><h3>@Ui.T(Model.NameAr,Model.NameEn)</h3></a>
+<p class="product-meta">@Model.Pack · @Ui.T("عناية يومية","Everyday care")</p>
+<div class="price"><strong>@Ui.Money(Model.Price)</strong></div>
+<form method="post" asp-area="" asp-controller="Store" asp-action="Add"><input type="hidden" name="id" value="@Model.Id" /><input type="hidden" name="returnUrl" value="@(Context.Request.Path+Context.Request.QueryString)" /><button class="btn btn-primary w-100" disabled="@(!Model.IsAvailable)">@(Model.IsAvailable ? Ui.T("＋ أضف إلى السلة","＋ Add to cart") : Ui.T("غير متوفر","Unavailable"))</button></form>
+</article>

@@ -9,7 +9,8 @@ public partial class Cart
 
     public DateTime UpdatedAt { get; set; }
 
-    public byte[] Version { get; set; } = null!;
-
     public virtual ICollection<CartItem> CartItems { get; set; } = new List<CartItem>();
+
+    public virtual ApplicationUser Customer { get; set; }
+    = null!;
 }

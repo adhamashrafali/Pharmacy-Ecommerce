@@ -1,0 +1,4 @@
+@model OrderStatus
+@{ var steps = new[] { OrderStatus.PendingReview, OrderStatus.Preparing, OrderStatus.OutForDelivery, Model==OrderStatus.Returned?OrderStatus.Returned:OrderStatus.Delivered }; var current = Array.IndexOf(steps, Model); }
+@if(Model == OrderStatus.Cancelled){<p class="status-pill">@Ui.Status(Model)</p>}
+else {<ol class="order-progress" aria-label="@Ui.T("مرحلة الطلب الحالية","Current order stage")">@for(var i=0;i<steps.Length;i++){<li class="@(i==current?"current":i<current?"complete":"")" aria-current="@(i==current?"step":null)"><span>@(i+1)</span>@Ui.Status(steps[i])</li>}</ol>}

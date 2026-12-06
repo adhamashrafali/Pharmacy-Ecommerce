@@ -1,0 +1,4 @@
+@model List<OrderVm>
+@if(Model.Count==0){<div class="empty"><span>▤</span><h2>@Ui.T("لا توجد طلبات بعد","No orders yet")</h2><a href="/Store" class="btn btn-primary">@Ui.T("ابدأ التسوق","Start shopping")</a></div>}
+else{<div class="table-responsive panel"><table class="table align-middle"><thead><tr><th>@Ui.T("الطلب","Order")</th><th>@Ui.T("التاريخ","Date")</th><th>@Ui.T("الحالة","Status")</th><th>@Ui.T("الإجمالي","Total")</th><th></th></tr></thead><tbody>@foreach(var o in Model){<tr><td><strong>#PC-@o.Id</strong></td><td>@o.CreatedAt.ToString("dd MMM yyyy")</td><td><span class="status-pill" data-status="@o.Status">@Ui.Status(o.Status)</span></td><td>@Ui.Money(o.Total)</td><td><a href="/Account/Order/@o.Id">@Ui.T("عرض التفاصيل ←","View details →")</a></td></tr>}</tbody></table></div>}
+

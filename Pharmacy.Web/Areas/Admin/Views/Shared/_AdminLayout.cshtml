@@ -1,0 +1,2 @@
+@{Layout="~/Views/Shared/_Layout.cshtml";}<div class="workspace-shell"><aside class="workspace-sidebar"><div class="workspace-label">✚ PharmaCare<small>@Ui.Role("Admin")</small></div><partial name="~/Areas/Admin/Views/Shared/_AdminNav.cshtml" /></aside><div class="workspace-content">@RenderBody()</div></div>
+@section Scripts { @await RenderSectionAsync("Scripts", required:false) }

@@ -1,0 +1,16 @@
+@model ProductVm
+<div class="product-art" style="--pack-color:@Model.Color" role="img" aria-label="@Ui.T(Model.NameAr,Model.NameEn)">
+@if(Model.Image!=null)
+{
+    <img src="/ProductImages/Image?productId=@Model.Id&amp;imageId=@Model.Image.Id" alt="@Ui.T(Model.NameAr,Model.NameEn)" />
+}
+else
+{
+    <div class="pack">
+        <div class="pack-top">PharmaCare <span>✚</span></div>
+        <strong dir="ltr">@Model.NameEn</strong>
+        <div class="pack-wave"></div>
+        <div class="pack-bottom"><span>CARE +</span><b>@Model.Pack</b></div>
+    </div>
+}
+</div>

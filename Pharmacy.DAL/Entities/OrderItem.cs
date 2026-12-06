@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace Pharmacy.DAL.Entities;
@@ -19,9 +19,7 @@ public partial class OrderItem
 
     public decimal UnitPrice { get; set; }
 
-    public decimal DirectDiscount { get; set; }
 
-    public decimal CouponDiscount { get; set; }
 
     public decimal? LineTotal { get; set; }
 

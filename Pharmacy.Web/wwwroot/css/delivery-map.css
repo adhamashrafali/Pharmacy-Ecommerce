@@ -1,0 +1,17 @@
+.delivery-location { margin-block: 24px; min-width: 0; }
+.delivery-location .section-heading { margin-bottom: 8px; flex-wrap: wrap; }
+.delivery-location h3 { margin: 0; }
+.delivery-map { height: 340px; width: 100%; border: 1px solid #dce5df; border-radius: 10px; background: #eaf3ed; z-index: 0; direction: ltr; }
+.map-status, .map-warning { margin: 8px 0; font-size: 12px; }
+.map-status:empty, .map-warning:empty { display: none; }
+.map-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-block: 16px 8px; }
+.map-attribution { display: block; font-size: 11px; color: #52665c; direction: ltr; text-align: end; }
+.map-attribution a { text-decoration: underline; }
+.delivery-map .leaflet-control-attribution { font-size: 10px; }
+.delivery-location .map-coordinates label { margin-top: 8px; }
+.delivery-map .leaflet-control-zoom a { color: #087447; }
+@media (max-width: 760px) {
+    .delivery-map { height: 280px; }
+    .delivery-location .section-heading { align-items: flex-start; }
+    .map-actions .btn { white-space: normal; }
+}

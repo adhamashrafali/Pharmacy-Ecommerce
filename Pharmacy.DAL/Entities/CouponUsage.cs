@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace Pharmacy.DAL.Entities;
@@ -18,4 +18,5 @@ public partial class CouponUsage
     public DateTime UpdatedAt { get; set; }
 
     public virtual Order Order { get; set; } = null!;
+    public virtual Coupon Coupon { get; set; } = null!;
 }

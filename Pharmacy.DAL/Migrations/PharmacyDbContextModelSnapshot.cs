@@ -22,6 +22,137 @@ namespace Pharmacy.DAL.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("NormalizedName")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NormalizedName")
+                        .IsUnique()
+                        .HasDatabaseName("RoleNameIndex")
+                        .HasFilter("[NormalizedName] IS NOT NULL");
+
+                    b.ToTable("AspNetRoles", (string)null);
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ClaimType")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ClaimValue")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RoleId");
+
+                    b.ToTable("AspNetRoleClaims", (string)null);
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ClaimType")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ClaimValue")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("AspNetUserClaims", (string)null);
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<System.Guid>", b =>
+                {
+                    b.Property<string>("LoginProvider")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("ProviderKey")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("ProviderDisplayName")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("LoginProvider", "ProviderKey");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("AspNetUserLogins", (string)null);
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<System.Guid>", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("UserId", "RoleId");
+
+                    b.HasIndex("RoleId");
+
+                    b.ToTable("AspNetUserRoles", (string)null);
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<System.Guid>", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("LoginProvider")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Value")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("UserId", "LoginProvider", "Name");
+
+                    b.ToTable("AspNetUserTokens", (string)null);
+                });
+
             modelBuilder.Entity("Pharmacy.DAL.Entities.Address", b =>
                 {
                     b.Property<long>("Id")
@@ -104,48 +235,84 @@ namespace Pharmacy.DAL.Migrations
                     b.ToTable("Addresses");
                 });
 
-            modelBuilder.Entity("Pharmacy.DAL.Entities.AuditLog", b =>
+            modelBuilder.Entity("Pharmacy.DAL.Entities.ApplicationUser", b =>
                 {
-                    b.Property<long>("Id")
+                    b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
-
-                    b.Property<string>("Action")
-                        .IsRequired()
-                        .HasMaxLength(80)
-                        .HasColumnType("nvarchar(80)");
-
-                    b.Property<Guid?>("ActorId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<string>("DetailsJson")
+                    b.Property<int>("AccessFailedCount")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<string>("EntityId")
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<bool>("EmailConfirmed")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("FirstName")
                         .IsRequired()
-                        .HasMaxLength(80)
-                        .HasColumnType("nvarchar(80)");
+                        .HasColumnType("nvarchar(max)");
 
-                    b.Property<string>("EntityType")
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("LastName")
                         .IsRequired()
-                        .HasMaxLength(80)
-                        .HasColumnType("nvarchar(80)");
+                        .HasColumnType("nvarchar(max)");
 
-                    b.Property<DateTime>("OccurredAt")
-                        .ValueGeneratedOnAdd()
-                        .HasPrecision(3)
-                        .HasColumnType("datetime2(3)")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                    b.Property<bool>("LockoutEnabled")
+                        .HasColumnType("bit");
 
-                    b.HasKey("Id")
-                        .HasName("PK__AuditLog__3214EC07746B275A");
+                    b.Property<DateTimeOffset?>("LockoutEnd")
+                        .HasColumnType("datetimeoffset");
 
-                    b.HasIndex(new[] { "EntityType", "EntityId", "OccurredAt" }, "IX_AuditLogs_Entity")
-                        .IsDescending(false, false, true);
+                    b.Property<string>("NormalizedEmail")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
 
-                    b.ToTable("AuditLogs");
+                    b.Property<string>("NormalizedUserName")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("PasswordHash")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("PhoneNumber")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("PhoneNumberConfirmed")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("SecurityStamp")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("TwoFactorEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("UserName")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NormalizedEmail")
+                        .HasDatabaseName("EmailIndex");
+
+                    b.HasIndex("NormalizedUserName")
+                        .IsUnique()
+                        .HasDatabaseName("UserNameIndex")
+                        .HasFilter("[NormalizedUserName] IS NOT NULL");
+
+                    b.ToTable("AspNetUsers", (string)null);
                 });
 
             modelBuilder.Entity("Pharmacy.DAL.Entities.Brand", b =>
@@ -185,12 +352,6 @@ namespace Pharmacy.DAL.Migrations
                         .HasPrecision(3)
                         .HasColumnType("datetime2(3)")
                         .HasDefaultValueSql("(sysutcdatetime())");
-
-                    b.Property<byte[]>("Version")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("rowversion");
 
                     b.HasKey("CustomerId")
                         .HasName("PK__Carts__A4AE64D80B491236");
@@ -358,24 +519,9 @@ namespace Pharmacy.DAL.Migrations
                     b.HasKey("OrderId")
                         .HasName("PK__CouponUs__C3905BCFE3CA8181");
 
-                    b.HasIndex("OrderId", "CouponId");
-
                     b.HasIndex(new[] { "CouponId", "State", "OrderId" }, "IX_CouponUsages_Limits");
 
                     b.ToTable("CouponUsages");
-                });
-
-            modelBuilder.Entity("Pharmacy.DAL.Entities.CustomerOrderCount", b =>
-                {
-                    b.Property<Guid>("CustomerId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<long?>("OrderCount")
-                        .HasColumnType("bigint");
-
-                    b.ToTable((string)null);
-
-                    b.ToView("CustomerOrderCounts", (string)null);
                 });
 
             modelBuilder.Entity("Pharmacy.DAL.Entities.DeliveryZone", b =>
@@ -416,112 +562,6 @@ namespace Pharmacy.DAL.Migrations
                     b.ToTable("DeliveryZones");
                 });
 
-            modelBuilder.Entity("Pharmacy.DAL.Entities.DriverOrder", b =>
-                {
-                    b.Property<decimal?>("CodAmount")
-                        .HasColumnType("decimal(21, 2)");
-
-                    b.Property<Guid?>("DriverId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<decimal>("Latitude")
-                        .HasColumnType("decimal(9, 6)");
-
-                    b.Property<decimal>("Longitude")
-                        .HasColumnType("decimal(9, 6)");
-
-                    b.Property<long>("OrderId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint");
-
-                    b.Property<string>("ShippingApartment")
-                        .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)");
-
-                    b.Property<string>("ShippingBuildingNumber")
-                        .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)");
-
-                    b.Property<string>("ShippingCity")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<string>("ShippingDirections")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
-
-                    b.Property<string>("ShippingDistrict")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<string>("ShippingFloor")
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
-
-                    b.Property<string>("ShippingGovernorate")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<string>("ShippingLandmark")
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
-                    b.Property<string>("ShippingName")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
-                    b.Property<string>("ShippingPhone")
-                        .IsRequired()
-                        .HasMaxLength(16)
-                        .HasColumnType("nvarchar(16)");
-
-                    b.Property<string>("ShippingStreet")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .IsUnicode(false)
-                        .HasColumnType("varchar(20)");
-
-                    b.ToTable((string)null);
-
-                    b.ToView("DriverOrders", (string)null);
-                });
-
-            modelBuilder.Entity("Pharmacy.DAL.Entities.Manufacturer", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<bool>("IsActive")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bit")
-                        .HasDefaultValue(true);
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
-                    b.HasKey("Id")
-                        .HasName("PK__Manufact__3214EC07227AA4F3");
-
-                    b.HasIndex(new[] { "Name" }, "UQ__Manufact__737584F6FDF7F693")
-                        .IsUnique();
-
-                    b.ToTable("Manufacturers");
-                });
-
             modelBuilder.Entity("Pharmacy.DAL.Entities.Order", b =>
                 {
                     b.Property<long>("Id")
@@ -548,7 +588,7 @@ namespace Pharmacy.DAL.Migrations
                     b.Property<decimal?>("CouponDiscount")
                         .HasColumnType("decimal(18, 2)");
 
-                    b.Property<long>("CouponId")
+                    b.Property<long?>("CouponId")
                         .HasColumnType("bigint");
 
                     b.Property<DateTime>("CreatedAt")
@@ -561,9 +601,6 @@ namespace Pharmacy.DAL.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<decimal?>("DeliveryFee")
-                        .HasColumnType("decimal(18, 2)");
-
-                    b.Property<decimal?>("DirectDiscount")
                         .HasColumnType("decimal(18, 2)");
 
                     b.Property<Guid?>("DriverId")
@@ -580,6 +617,12 @@ namespace Pharmacy.DAL.Migrations
                         .HasMaxLength(12)
                         .IsUnicode(false)
                         .HasColumnType("varchar(12)");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("ReviewedBy")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("ShippingApartment")
                         .HasMaxLength(30)
@@ -655,7 +698,7 @@ namespace Pharmacy.DAL.Migrations
                     b.Property<decimal?>("Total")
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("decimal(21, 2)")
-                        .HasComputedColumnSql("((([Subtotal]-[DirectDiscount])-[CouponDiscount])+[DeliveryFee])", true);
+                        .HasComputedColumnSql("([Subtotal]-[CouponDiscount]+[DeliveryFee])", true);
 
                     b.Property<string>("UnavailablePolicy")
                         .IsRequired()
@@ -669,27 +712,15 @@ namespace Pharmacy.DAL.Migrations
                         .HasColumnType("datetime2(3)")
                         .HasDefaultValueSql("(sysutcdatetime())");
 
-                    b.Property<byte[]>("Version")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("rowversion");
-
                     b.Property<int>("ZoneId")
                         .HasColumnType("int");
-
-                    b.Property<string>("ZoneReview")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(10)
-                        .IsUnicode(false)
-                        .HasColumnType("varchar(10)")
-                        .HasDefaultValue("NotNeeded");
 
                     b.HasKey("Id")
                         .HasName("PK__Orders__3214EC07FCB916BE");
 
                     b.HasIndex("CouponId");
+
+                    b.HasIndex("ReviewedBy");
 
                     b.HasIndex("ZoneId");
 
@@ -704,15 +735,7 @@ namespace Pharmacy.DAL.Migrations
                     b.HasIndex(new[] { "CustomerId", "CheckoutKey" }, "UQ__Orders__494B2CA83216AC65")
                         .IsUnique();
 
-                    b.HasIndex(new[] { "Id", "CouponId" }, "UQ__Orders__8190431D4DE975A4")
-                        .IsUnique();
-
-                    b.ToTable("Orders", t =>
-                        {
-                            t.HasTrigger("TR_Orders_Locked");
-                        });
-
-                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                    b.ToTable("Orders");
                 });
 
             modelBuilder.Entity("Pharmacy.DAL.Entities.OrderItem", b =>
@@ -723,16 +746,10 @@ namespace Pharmacy.DAL.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
 
-                    b.Property<decimal>("CouponDiscount")
-                        .HasColumnType("decimal(18, 2)");
-
-                    b.Property<decimal>("DirectDiscount")
-                        .HasColumnType("decimal(18, 2)");
-
                     b.Property<decimal?>("LineTotal")
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("decimal(31, 2)")
-                        .HasComputedColumnSql("(([UnitPrice]*[Quantity]-[DirectDiscount])-[CouponDiscount])", true);
+                        .HasComputedColumnSql("([UnitPrice]*[Quantity])", true);
 
                     b.Property<string>("NameAr")
                         .IsRequired()
@@ -768,59 +785,7 @@ namespace Pharmacy.DAL.Migrations
                     b.HasIndex(new[] { "OrderId", "ProductId" }, "UQ__OrderIte__08D097A24285F7BB")
                         .IsUnique();
 
-                    b.ToTable("OrderItems", t =>
-                        {
-                            t.HasTrigger("TR_OrderItems_Locked");
-                        });
-
-                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
-                });
-
-            modelBuilder.Entity("Pharmacy.DAL.Entities.OrderStatusHistory", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
-
-                    b.Property<DateTime>("ChangedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasPrecision(3)
-                        .HasColumnType("datetime2(3)")
-                        .HasDefaultValueSql("(sysutcdatetime())");
-
-                    b.Property<Guid?>("ChangedBy")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("NewStatus")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .IsUnicode(false)
-                        .HasColumnType("varchar(20)");
-
-                    b.Property<long>("OrderId")
-                        .HasColumnType("bigint");
-
-                    b.Property<string>("PreviousStatus")
-                        .HasMaxLength(20)
-                        .IsUnicode(false)
-                        .HasColumnType("varchar(20)");
-
-                    b.Property<string>("Reason")
-                        .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
-
-                    b.HasKey("Id")
-                        .HasName("PK__OrderSta__3214EC072CEA999B");
-
-                    b.HasIndex(new[] { "OrderId", "Id" }, "IX_OrderStatusHistory_Order");
-
-                    b.HasIndex(new[] { "OrderId" }, "UX_OrderStatusHistory_Delivered")
-                        .IsUnique()
-                        .HasFilter("([NewStatus]='Delivered')");
-
-                    b.ToTable("OrderStatusHistory", (string)null);
+                    b.ToTable("OrderItems");
                 });
 
             modelBuilder.Entity("Pharmacy.DAL.Entities.PrescriptionImage", b =>
@@ -883,9 +848,6 @@ namespace Pharmacy.DAL.Migrations
                         .HasColumnType("bit")
                         .HasDefaultValue(true);
 
-                    b.Property<int?>("ManufacturerId")
-                        .HasColumnType("int");
-
                     b.Property<int?>("MaxOrderQuantity")
                         .HasColumnType("int");
 
@@ -902,82 +864,12 @@ namespace Pharmacy.DAL.Migrations
                     b.Property<decimal>("Price")
                         .HasColumnType("decimal(18, 2)");
 
-                    b.Property<string>("ProductType")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .IsUnicode(false)
-                        .HasColumnType("varchar(20)");
-
-                    b.Property<bool>("RequiresPrescription")
-                        .HasColumnType("bit");
-
-                    b.Property<byte[]>("Version")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("rowversion");
-
                     b.HasKey("Id")
                         .HasName("PK__Products__3214EC0708E4F0AB");
 
                     b.HasIndex("BrandId");
 
-                    b.HasIndex("ManufacturerId");
-
-                    b.HasIndex(new[] { "ProductType", "IsActive", "IsAvailable" }, "IX_Products_Browse");
-
                     b.ToTable("Products");
-                });
-
-            modelBuilder.Entity("Pharmacy.DAL.Entities.ProductDiscount", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
-
-                    b.Property<string>("DiscountType")
-                        .IsRequired()
-                        .HasMaxLength(7)
-                        .IsUnicode(false)
-                        .HasColumnType("varchar(7)");
-
-                    b.Property<decimal>("DiscountValue")
-                        .HasColumnType("decimal(18, 2)");
-
-                    b.Property<DateTime>("EndsAt")
-                        .HasPrecision(3)
-                        .HasColumnType("datetime2(3)");
-
-                    b.Property<bool>("IsActive")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bit")
-                        .HasDefaultValue(true);
-
-                    b.Property<int>("MinQuantity")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(1);
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
-                    b.Property<long>("ProductId")
-                        .HasColumnType("bigint");
-
-                    b.Property<DateTime>("StartsAt")
-                        .HasPrecision(3)
-                        .HasColumnType("datetime2(3)");
-
-                    b.HasKey("Id")
-                        .HasName("PK__ProductD__3214EC072BB4670D");
-
-                    b.HasIndex(new[] { "ProductId", "IsActive", "StartsAt", "EndsAt" }, "IX_ProductDiscounts_Active");
-
-                    b.ToTable("ProductDiscounts");
                 });
 
             modelBuilder.Entity("Pharmacy.DAL.Entities.ProductImage", b =>
@@ -987,12 +879,6 @@ namespace Pharmacy.DAL.Migrations
                         .HasColumnType("bigint");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
-
-                    b.Property<int>("DisplayOrder")
-                        .HasColumnType("int");
-
-                    b.Property<bool>("IsPrimary")
-                        .HasColumnType("bit");
 
                     b.Property<string>("ObjectKey")
                         .IsRequired()
@@ -1005,9 +891,8 @@ namespace Pharmacy.DAL.Migrations
                     b.HasKey("Id")
                         .HasName("PK__ProductI__3214EC07D725F0F7");
 
-                    b.HasIndex(new[] { "ProductId" }, "UX_ProductImages_Primary")
-                        .IsUnique()
-                        .HasFilter("([IsPrimary]=(1))");
+                    b.HasIndex(new[] { "ProductId" }, "UX_ProductImages_Product")
+                        .IsUnique();
 
                     b.ToTable("ProductImages");
                 });
@@ -1057,6 +942,8 @@ namespace Pharmacy.DAL.Migrations
                         .HasName("PK__ProductR__3214EC078D74DF05");
 
                     b.HasIndex("OrderId");
+
+                    b.HasIndex("ReviewedBy");
 
                     b.HasIndex(new[] { "Status", "CreatedAt" }, "IX_ProductRequests_Queue");
 
@@ -1134,15 +1021,86 @@ namespace Pharmacy.DAL.Migrations
                     b.ToTable("ProductCategories", (string)null);
                 });
 
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", null)
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
+                {
+                    b.HasOne("Pharmacy.DAL.Entities.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<System.Guid>", b =>
+                {
+                    b.HasOne("Pharmacy.DAL.Entities.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<System.Guid>", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", null)
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Pharmacy.DAL.Entities.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<System.Guid>", b =>
+                {
+                    b.HasOne("Pharmacy.DAL.Entities.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Pharmacy.DAL.Entities.Address", b =>
                 {
+                    b.HasOne("Pharmacy.DAL.Entities.ApplicationUser", "Customer")
+                        .WithMany("Addresses")
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Pharmacy.DAL.Entities.DeliveryZone", "Zone")
                         .WithMany("Addresses")
                         .HasForeignKey("ZoneId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("FK__Addresses__ZoneI__46E78A0C");
 
+                    b.Navigation("Customer");
+
                     b.Navigation("Zone");
+                });
+
+            modelBuilder.Entity("Pharmacy.DAL.Entities.Cart", b =>
+                {
+                    b.HasOne("Pharmacy.DAL.Entities.ApplicationUser", "Customer")
+                        .WithOne("Cart")
+                        .HasForeignKey("Pharmacy.DAL.Entities.Cart", "CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Customer");
                 });
 
             modelBuilder.Entity("Pharmacy.DAL.Entities.CartItem", b =>
@@ -1150,12 +1108,14 @@ namespace Pharmacy.DAL.Migrations
                     b.HasOne("Pharmacy.DAL.Entities.Cart", "Customer")
                         .WithMany("CartItems")
                         .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("FK__CartItems__Custo__6EF57B66");
 
                     b.HasOne("Pharmacy.DAL.Entities.Product", "Product")
                         .WithMany("CartItems")
                         .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("FK__CartItems__Produ__6FE99F9F");
 
@@ -1176,12 +1136,19 @@ namespace Pharmacy.DAL.Migrations
 
             modelBuilder.Entity("Pharmacy.DAL.Entities.CouponUsage", b =>
                 {
-                    b.HasOne("Pharmacy.DAL.Entities.Order", "Order")
+                    b.HasOne("Pharmacy.DAL.Entities.Coupon", "Coupon")
                         .WithMany("CouponUsages")
-                        .HasForeignKey("OrderId", "CouponId")
-                        .HasPrincipalKey("Id", "CouponId")
-                        .IsRequired()
-                        .HasConstraintName("FK__CouponUsages__3C34F16F");
+                        .HasForeignKey("CouponId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Pharmacy.DAL.Entities.Order", "Order")
+                        .WithOne("CouponUsage")
+                        .HasForeignKey("Pharmacy.DAL.Entities.CouponUsage", "OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Coupon");
 
                     b.Navigation("Order");
                 });
@@ -1191,16 +1158,39 @@ namespace Pharmacy.DAL.Migrations
                     b.HasOne("Pharmacy.DAL.Entities.Coupon", "Coupon")
                         .WithMany("Orders")
                         .HasForeignKey("CouponId")
-                        .IsRequired()
+                        .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("FK__Orders__CouponId__17036CC0");
+
+                    b.HasOne("Pharmacy.DAL.Entities.ApplicationUser", "Customer")
+                        .WithMany("CustomerOrders")
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Pharmacy.DAL.Entities.ApplicationUser", "Driver")
+                        .WithMany("DriverOrders")
+                        .HasForeignKey("DriverId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Pharmacy.DAL.Entities.ApplicationUser", "Reviewer")
+                        .WithMany("ReviewedOrders")
+                        .HasForeignKey("ReviewedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Pharmacy.DAL.Entities.DeliveryZone", "Zone")
                         .WithMany("Orders")
                         .HasForeignKey("ZoneId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("FK__Orders__ZoneId__123EB7A3");
 
                     b.Navigation("Coupon");
+
+                    b.Navigation("Customer");
+
+                    b.Navigation("Driver");
+
+                    b.Navigation("Reviewer");
 
                     b.Navigation("Zone");
                 });
@@ -1210,12 +1200,14 @@ namespace Pharmacy.DAL.Migrations
                     b.HasOne("Pharmacy.DAL.Entities.Order", "Order")
                         .WithMany("OrderItems")
                         .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("FK__OrderItem__Order__2180FB33");
 
                     b.HasOne("Pharmacy.DAL.Entities.Product", "Product")
                         .WithMany("OrderItems")
                         .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("FK__OrderItem__Produ__22751F6C");
 
@@ -1224,22 +1216,12 @@ namespace Pharmacy.DAL.Migrations
                     b.Navigation("Product");
                 });
 
-            modelBuilder.Entity("Pharmacy.DAL.Entities.OrderStatusHistory", b =>
-                {
-                    b.HasOne("Pharmacy.DAL.Entities.Order", "Order")
-                        .WithOne("OrderStatusHistory")
-                        .HasForeignKey("Pharmacy.DAL.Entities.OrderStatusHistory", "OrderId")
-                        .IsRequired()
-                        .HasConstraintName("FK__OrderStat__Order__339FAB6E");
-
-                    b.Navigation("Order");
-                });
-
             modelBuilder.Entity("Pharmacy.DAL.Entities.PrescriptionImage", b =>
                 {
                     b.HasOne("Pharmacy.DAL.Entities.Order", "Order")
                         .WithMany("PrescriptionImages")
                         .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("FK__Prescript__Order__2B0A656D");
 
@@ -1251,27 +1233,10 @@ namespace Pharmacy.DAL.Migrations
                     b.HasOne("Pharmacy.DAL.Entities.Brand", "Brand")
                         .WithMany("Products")
                         .HasForeignKey("BrandId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("FK__Products__BrandI__5AEE82B9");
 
-                    b.HasOne("Pharmacy.DAL.Entities.Manufacturer", "Manufacturer")
-                        .WithMany("Products")
-                        .HasForeignKey("ManufacturerId")
-                        .HasConstraintName("FK__Products__Manufa__59FA5E80");
-
                     b.Navigation("Brand");
-
-                    b.Navigation("Manufacturer");
-                });
-
-            modelBuilder.Entity("Pharmacy.DAL.Entities.ProductDiscount", b =>
-                {
-                    b.HasOne("Pharmacy.DAL.Entities.Product", "Product")
-                        .WithMany("ProductDiscounts")
-                        .HasForeignKey("ProductId")
-                        .IsRequired()
-                        .HasConstraintName("FK__ProductDi__Produ__778AC167");
-
-                    b.Navigation("Product");
                 });
 
             modelBuilder.Entity("Pharmacy.DAL.Entities.ProductImage", b =>
@@ -1279,6 +1244,7 @@ namespace Pharmacy.DAL.Migrations
                     b.HasOne("Pharmacy.DAL.Entities.Product", "Product")
                         .WithOne("ProductImage")
                         .HasForeignKey("Pharmacy.DAL.Entities.ProductImage", "ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("FK__ProductIm__Produ__6754599E");
 
@@ -1290,9 +1256,17 @@ namespace Pharmacy.DAL.Migrations
                     b.HasOne("Pharmacy.DAL.Entities.Order", "Order")
                         .WithMany("ProductRequests")
                         .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("FK_ProductRequests_Orders");
 
+                    b.HasOne("Pharmacy.DAL.Entities.ApplicationUser", "Reviewer")
+                        .WithMany("ReviewedRequests")
+                        .HasForeignKey("ReviewedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Order");
+
+                    b.Navigation("Reviewer");
                 });
 
             modelBuilder.Entity("Pharmacy.DAL.Entities.ProductRequestImage", b =>
@@ -1300,6 +1274,7 @@ namespace Pharmacy.DAL.Migrations
                     b.HasOne("Pharmacy.DAL.Entities.ProductRequest", "Request")
                         .WithMany("ProductRequestImages")
                         .HasForeignKey("RequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("FK__ProductRe__Reque__44CA3770");
 
@@ -1308,11 +1283,20 @@ namespace Pharmacy.DAL.Migrations
 
             modelBuilder.Entity("Pharmacy.DAL.Entities.WishlistItem", b =>
                 {
+                    b.HasOne("Pharmacy.DAL.Entities.ApplicationUser", "Customer")
+                        .WithMany("WishlistItems")
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Pharmacy.DAL.Entities.Product", "Product")
                         .WithMany("WishlistItems")
                         .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("FK__WishlistI__Produ__73BA3083");
+
+                    b.Navigation("Customer");
 
                     b.Navigation("Product");
                 });
@@ -1322,14 +1306,33 @@ namespace Pharmacy.DAL.Migrations
                     b.HasOne("Pharmacy.DAL.Entities.Category", null)
                         .WithMany()
                         .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("FK__ProductCa__Categ__6477ECF3");
 
                     b.HasOne("Pharmacy.DAL.Entities.Product", null)
                         .WithMany()
                         .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("FK__ProductCa__Produ__6383C8BA");
+                });
+
+            modelBuilder.Entity("Pharmacy.DAL.Entities.ApplicationUser", b =>
+                {
+                    b.Navigation("Addresses");
+
+                    b.Navigation("Cart");
+
+                    b.Navigation("CustomerOrders");
+
+                    b.Navigation("DriverOrders");
+
+                    b.Navigation("ReviewedOrders");
+
+                    b.Navigation("ReviewedRequests");
+
+                    b.Navigation("WishlistItems");
                 });
 
             modelBuilder.Entity("Pharmacy.DAL.Entities.Brand", b =>
@@ -1349,6 +1352,8 @@ namespace Pharmacy.DAL.Migrations
 
             modelBuilder.Entity("Pharmacy.DAL.Entities.Coupon", b =>
                 {
+                    b.Navigation("CouponUsages");
+
                     b.Navigation("Orders");
                 });
 
@@ -1359,18 +1364,11 @@ namespace Pharmacy.DAL.Migrations
                     b.Navigation("Orders");
                 });
 
-            modelBuilder.Entity("Pharmacy.DAL.Entities.Manufacturer", b =>
-                {
-                    b.Navigation("Products");
-                });
-
             modelBuilder.Entity("Pharmacy.DAL.Entities.Order", b =>
                 {
-                    b.Navigation("CouponUsages");
+                    b.Navigation("CouponUsage");
 
                     b.Navigation("OrderItems");
-
-                    b.Navigation("OrderStatusHistory");
 
                     b.Navigation("PrescriptionImages");
 
@@ -1382,8 +1380,6 @@ namespace Pharmacy.DAL.Migrations
                     b.Navigation("CartItems");
 
                     b.Navigation("OrderItems");
-
-                    b.Navigation("ProductDiscounts");
 
                     b.Navigation("ProductImage");
 

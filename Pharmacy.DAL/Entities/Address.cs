@@ -38,4 +38,6 @@ public partial class Address
     public bool IsDefault { get; set; }
 
     public virtual DeliveryZone Zone { get; set; } = null!;
+
+    public virtual ApplicationUser Customer { get; set; } = null!;
 }

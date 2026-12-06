@@ -1,0 +1,5 @@
+@model List<AddressVm>
+@{ViewData["Title"]=Ui.T("العناوين","Addresses");}
+<partial name="_AccountNav" /><div class="section-heading"><h1>@ViewData["Title"]</h1><a class="btn btn-primary" href="/Account/Address">@Ui.T("＋ إضافة عنوان","＋ Add address")</a></div><div class="quick-grid">
+@foreach(var a in Model){<article class="panel"><span class="eyebrow">⌂ @a.Label</span><h2>@a.City</h2><p>@a.BuildingNumber، @a.Street<br />@a.Governorate</p>@if(a.IsDefault){<span class="status-pill">@Ui.T("العنوان الافتراضي","Default address")</span>}<div class="actions"><a class="btn btn-outline-primary" href="/Account/Address/@a.Id">@Ui.T("تعديل","Edit")</a><form method="post" asp-action="DeleteAddress"><input type="hidden" name="id" value="@a.Id" /><button class="btn btn-light">@Ui.T("حذف","Delete")</button></form></div></article>}
+</div>@if(Model.Count==0){<p class="empty">@Ui.T("أضف عنواناً لتتمكن من إتمام الطلب.","Add a delivery address to place an order.")</p>}

@@ -1,0 +1,54 @@
+@model DeliveryMapVm
+@using System.Globalization
+@{
+    var mapId = "delivery-map-" + Guid.NewGuid().ToString("N");
+}
+<section class="delivery-location" data-delivery-map
+         data-editable="@(Model.Editable ? "true" : "false")"
+         data-latitude="@Model.Latitude?.ToString(CultureInfo.InvariantCulture)"
+         data-longitude="@Model.Longitude?.ToString(CultureInfo.InvariantCulture)"
+         data-address-selector="@Model.AddressSelectorId"
+         aria-labelledby="@(mapId)-heading">
+    <div class="section-heading">
+        <h3 id="@(mapId)-heading">@Ui.T("موقع التوصيل على الخريطة", "Delivery location")</h3>
+        @if (Model.Editable)
+        {
+            <button type="button" class="btn btn-outline-primary btn-sm" data-locate>
+                ◎ @Ui.T("استخدم موقعي الحالي", "Use my current location")
+            </button>
+        }
+    </div>
+    <p class="muted">
+        @(Model.Editable
+            ? Ui.T("اضغط على الخريطة أو اسحب العلامة. يمكنك تعديل تفاصيل العنوان يدوياً.", "Click the map or drag the pin. Keep editing your detailed address manually.")
+            : Ui.T("موقع العنوان المحفوظ. لتغييره، عدّل عنوان التوصيل.", "Saved address location. Edit the delivery address to change it."))
+    </p>
+    <div id="@mapId" class="delivery-map" data-map-canvas role="region"
+         aria-label="@Ui.T("خريطة موقع التوصيل", "Delivery location map")"></div>
+    <p class="map-status muted" data-map-status role="status" aria-live="polite"></p>
+    <p class="map-warning text-danger" data-map-warning role="status" aria-live="polite"></p>
+    @if (Model.Editable)
+    {
+        @Html.Hidden("Latitude", Model.Latitude?.ToString(CultureInfo.InvariantCulture),
+            new { id = mapId + "-lat", data_latitude_input = "" })
+        @Html.Hidden("Longitude", Model.Longitude?.ToString(CultureInfo.InvariantCulture),
+            new { id = mapId + "-lng", data_longitude_input = "" })
+    }
+    <div class="map-actions">
+        @if (Model.ShowDirections)
+        {
+        <a class="btn btn-outline-primary btn-sm" data-directions href="@Model.DirectionsUrl"
+           target="_blank" rel="noopener noreferrer" hidden="@(!Model.HasLocation)">
+            ↗ @Ui.T("افتح الاتجاهات في خرائط Google", "Open directions in Google Maps")
+        </a>
+        }
+        @if (Model.AddressSelectorId != null)
+        {
+            <a class="btn btn-light btn-sm" data-edit-address hidden href="/Account/Addresses">
+                @Ui.T("تعديل العنوان والموقع", "Edit address and location")
+            </a>
+        }
+    </div>
+    <small class="map-attribution">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></small>
+    <noscript><p class="muted">@Ui.T("فعّل JavaScript لاختيار الموقع على الخريطة. يبقى الموقع المحفوظ دون تغيير.", "Enable JavaScript to select a location on the map. Your saved location remains unchanged.")</p></noscript>
+</section>

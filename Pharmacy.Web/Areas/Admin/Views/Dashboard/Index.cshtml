@@ -1,0 +1,15 @@
+@model DashboardVm
+@{ViewData["Title"]=Ui.Role(Model.Role);}
+<div class="section-heading"><div><span class="eyebrow">PHARMACARE / @Ui.T("مساحة العمل","WORKSPACE")</span><h1>@Ui.Role(Model.Role)</h1><p class="muted">@Ui.T("نظرة واضحة على أعمال الصيدلية اليوم","A clear view of your pharmacy today")</p></div><span class="status-pill">@Ui.T("بيانات تجريبية","Demo data")</span></div>
+<div class="stats-grid"><div class="panel"><small>@Ui.T("الطلبات","Orders")</small><strong>@Model.Orders.Count</strong><span>▤</span></div><div class="panel"><small>@Ui.T("قيد المراجعة","Awaiting review")</small><strong>@Model.Orders.Count(o=>o.Status==OrderStatus.PendingReview)</strong><span>◷</span></div><div class="panel"><small>@Ui.T("تم التوصيل","Delivered")</small><strong>@Model.Orders.Count(o=>o.Status==OrderStatus.Delivered)</strong><span>✓</span></div><div class="panel"><small>@Ui.T("المبيعات المكتملة","Completed sales")</small><strong>@Ui.Money(Model.Orders.Where(o=>o.Status==OrderStatus.Delivered).Sum(o=>o.Total??0))</strong><span>◈</span></div></div>
+<h2>@Ui.T(Model.Role=="Driver"?"طلبات التوصيل المسندة إليك":"الطلبات الأخيرة",Model.Role=="Driver"?"Your assigned deliveries":"Recent orders")</h2>
+@foreach(var o in Model.Orders.OrderByDescending(o=>o.Id)){<article class="panel work-order"><div><a href="@Url.Action("Order","Dashboard",new{area=Model.Role,id=o.Id})"><strong>#PC-@o.Id</strong></a><p>@o.ShippingName · <bdi>@o.ShippingPhone</bdi></p><small>@o.Address.BuildingNumber، @o.Address.Street · @o.Address.City</small></div><div><span class="status-pill" data-status="@o.Status">@Ui.Status(o.Status)</span><p>@Ui.Money(o.Total)</p></div><div>
+
+@if(o.Status==OrderStatus.PendingReview){<a class="btn btn-primary" href="@Url.Action("Review","Dashboard",new{area=Model.Role,id=o.Id})">@Ui.T("تحرير الطلب","Edit order")</a>}<partial name="~/Views/Shared/_DeliveryActions.cshtml" model="o" /><a class="reset-link" href="@Url.Action("Order","Dashboard",new{area=Model.Role,id=o.Id})">@Ui.T("تفاصيل الطلب","Order details")</a></div></article>}
+@if(Model.Orders.Count==0){<div class="empty">@Ui.T("لا توجد طلبات في هذه القائمة","No orders in this queue")</div>}
+@if(Model.Role=="Admin"){<section class="panel section"><h2>@Ui.T("ملخص المنتجات","Catalog overview")</h2><div class="overview-bars">@foreach(var c in Pharmacy.Categories){<div><span>@Ui.T(c.NameAr,c.NameEn)</span><meter min="0" max="@Model.Products.Count" value="@Model.Products.Count(p=>p.CategoryIds.Contains(c.Id))"></meter><b>@Model.Products.Count(p=>p.CategoryIds.Contains(c.Id))</b></div>}</div><a href="/Admin/Dashboard/Products">@Ui.T("إدارة المنتجات ←","Manage products →")</a></section>}
+
+
+
+
+

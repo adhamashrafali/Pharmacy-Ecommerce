@@ -1,0 +1,6 @@
+@model OrderReviewVm
+@{ ViewData["Title"]=Ui.T("تحرير الطلب","Edit order"); var role=User.IsInRole("Admin")?"Admin":"Pharmacist"; Layout=$"~/Areas/{role}/Views/Shared/_{role}Layout.cshtml"; }
+<div class="order-editor-grid"><main><partial name="_OrderEditor" model="Model" /></main><aside>
+<partial name="_OrderAttachments" model="Model.Order" />
+</aside></div>
+@section Scripts {<script src="~/js/order-workflows.js" asp-append-version="true"></script>}

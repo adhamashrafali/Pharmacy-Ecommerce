@@ -1,0 +1,6 @@
+@model List<RequestVm>
+@{ViewData["Title"]=Ui.T("طلبات المنتجات","Product requests");}
+<partial name="_AccountNav" /><div class="section-heading"><h1>@ViewData["Title"]</h1><a class="btn btn-primary" href="/Checkout/RequestProduct">@Ui.T("＋ طلب جديد","＋ New request")</a></div>
+@if(Model.Count==0){<div class="empty"><span>✚</span><h2>@Ui.T("هل تبحث عن منتج؟","Something on your mind?")</h2><p>@Ui.T("أرسل التفاصيل ليتمكن الصيدلي من المراجعة.","Send the details for a pharmacist to review.")</p></div>}
+@foreach(var r in Model){<article class="panel section"><span class="status-pill" data-status="@r.Status">@Ui.Status(r.Status)</span><h2>@r.Description</h2><a href="/Account/Order/@r.OrderId">@Ui.T("عرض الطلب والصور","View order and images")</a>@if(r.ReviewNotes!=null){<p>@Ui.T("ملاحظات الصيدلي","Pharmacist notes"): @r.ReviewNotes</p>}</article>}
+

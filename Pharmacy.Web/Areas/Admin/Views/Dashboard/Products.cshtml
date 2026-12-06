@@ -1,0 +1,4 @@
+@model List<ProductVm>
+@{ViewData["Title"]=Ui.T("إدارة المنتجات","Manage products");}
+<div class="section-heading"><h1>@ViewData["Title"]</h1><a class="btn btn-primary" href="/Admin/Dashboard/Product">@Ui.T("＋ إضافة منتج","＋ Add product")</a></div><div class="panel table-responsive"><table class="table align-middle"><thead><tr><th>@Ui.T("المنتج","Product")</th><th>@Ui.T("السعر","Price")</th><th>@Ui.T("متوفر","Available")</th><th>@Ui.T("نشط","Active")</th><th></th></tr></thead><tbody>@foreach(var p in Model){<tr><td><strong>@Ui.T(p.NameAr,p.NameEn)</strong><small class="d-block">@Pharmacy.BrandName(p.BrandId)</small></td><td>@Ui.Money(p.Price)</td><td>@Ui.T(p.IsAvailable?"نعم":"لا",p.IsAvailable?"Yes":"No")</td><td>@Ui.T(p.IsActive?"نعم":"لا",p.IsActive?"Yes":"No")</td><td><a href="/Admin/Dashboard/Product/@p.Id">@Ui.T("تعديل","Edit")</a></td></tr>}</tbody></table></div>
+

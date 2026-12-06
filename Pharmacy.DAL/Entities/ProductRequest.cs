@@ -1,4 +1,5 @@
-﻿using System;
+using Pharmacy.DAL.Enums;
+using System;
 using System.Collections.Generic;
 
 namespace Pharmacy.DAL.Entities;
@@ -9,7 +10,7 @@ public partial class ProductRequest
 
     public string Description { get; set; } = null!;
 
-    public string Status { get; set; } = null!;
+    public ProductRequestStatus Status { get; set; }
 
     public DateTime CreatedAt { get; set; }
 
@@ -24,4 +25,5 @@ public partial class ProductRequest
     public virtual Order? Order { get; set; }
 
     public virtual ICollection<ProductRequestImage> ProductRequestImages { get; set; } = new List<ProductRequestImage>();
+    public virtual ApplicationUser? Reviewer { get; set; }
 }

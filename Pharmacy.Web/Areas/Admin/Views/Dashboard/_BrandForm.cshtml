@@ -1,0 +1,2 @@
+@model BrandVm
+<form method="post" asp-action="SaveBrand" class="panel reference-row"><input name="Id" type="hidden" value="@Model.Id" /><label>@Ui.T("الاسم","Name")<input name="Name" value="@Model.Name" class="form-control" required maxlength="200" /></label><label class="check-label"><input type="checkbox" name="IsActive" value="true" checked="@Model.IsActive" /><input type="hidden" name="IsActive" value="false" />@Ui.T("نشط","Active")</label><button class="btn btn-outline-primary">@Ui.T("حفظ","Save")</button></form>

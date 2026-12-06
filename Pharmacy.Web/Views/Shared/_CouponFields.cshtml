@@ -1,0 +1,7 @@
+@model CouponVm
+<label>@Ui.T("بداية الصلاحية (UTC)","Starts at (UTC)")<input name="StartsAt" type="datetime-local" class="form-control" value="@Model.StartsAt?.ToString("yyyy-MM-ddTHH:mm")" /></label>
+<label>@Ui.T("نهاية الصلاحية (UTC)","Ends at (UTC)")<input name="EndsAt" type="datetime-local" class="form-control" value="@Model.EndsAt?.ToString("yyyy-MM-ddTHH:mm")" /></label>
+<label>@Ui.T("الحد الأدنى للطلب","Minimum subtotal")<input name="MinimumSubtotal" type="number" min="0" step="0.01" class="form-control" value="@Model.MinimumSubtotal" /></label>
+<label>@Ui.T("أقصى خصم","Maximum discount")<input name="MaximumDiscount" type="number" min="0" step="0.01" class="form-control" value="@Model.MaximumDiscount" /></label>
+<label>@Ui.T("حد الاستخدام العام","Global usage limit")<input name="GlobalLimit" type="number" min="1" class="form-control" value="@Model.GlobalLimit" /></label>
+<label>@Ui.T("حد الاستخدام لكل عميل","Usage limit per customer")<input name="LimitPerCustomer" type="number" min="1" class="form-control" value="@Model.LimitPerCustomer" /></label>

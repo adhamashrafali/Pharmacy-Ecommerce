@@ -10,7 +10,7 @@ namespace Pharmacy.BLL.Services;
 
 public sealed class DashboardService : IDashboardService
 {
-    private const int MaxDriverOrders = 100;
+    private const int MaxListItems = 100;
 
     private readonly PharmacyDbContext _db;
 
@@ -21,36 +21,34 @@ public sealed class DashboardService : IDashboardService
 
     public async Task<DashboardDto> GetAsync(ActorDto actor, CancellationToken cancellationToken = default)
     {
-        if (actor is null || actor.UserId == Guid.Empty)
+        var userId = actor?.UserId ?? Guid.Empty;
+
+        var roleAllowed = userId != Guid.Empty
+            && (actor!.Role == AppRoles.Admin
+                || actor.Role == AppRoles.Pharmacist
+                || actor.Role == AppRoles.Driver);
+
+        var isActive = roleAllowed
+            && await _db.Users
+                .AsNoTracking()
+                .AnyAsync(u => u.Id == userId && u.IsActive, cancellationToken);
+
+        if (!isActive)
         {
             throw new BusinessException(
                 BusinessError.Forbidden,
-                "A signed-in user is required.",
-                "يجب تسجيل الدخول أولاً.");
+                "You are not allowed to view this dashboard.",
+                "غير مسموح لك بعرض هذه اللوحة.");
         }
 
-        if (actor.Role != AppRoles.Driver)
+        var isDriver = actor!.Role == AppRoles.Driver;
+
+        // A driver only ever sees orders assigned to them. The owner comes from the verified actor.
+        IQueryable<Order> scope = _db.Orders.AsNoTracking();
+        if (isDriver)
         {
-            // Admin and Pharmacist dashboards also need the catalog and product requests,
-            // which belong to other modules, so they are not implemented here yet.
-            throw new NotImplementedException(
-                "DashboardService.GetAsync is implemented for the Driver role only.");
+            scope = scope.Where(o => o.DriverId == userId);
         }
-
-        var isActiveDriver = await _db.Users
-            .AsNoTracking()
-            .AnyAsync(u => u.Id == actor.UserId && u.IsActive, cancellationToken);
-
-        if (!isActiveDriver)
-        {
-            throw new BusinessException(
-                BusinessError.Forbidden,
-                "This account is not active.",
-                "هذا الحساب غير نشط.");
-        }
-
-        // Only orders assigned to this driver. The owner always comes from the verified actor.
-        var scope = _db.Orders.AsNoTracking().Where(o => o.DriverId == actor.UserId);
 
         var orderCount = await scope.CountAsync(cancellationToken);
         var pendingCount = await scope.CountAsync(o => o.Status == OrderStatus.PendingReview, cancellationToken);
@@ -59,18 +57,60 @@ public sealed class DashboardService : IDashboardService
             .Where(o => o.Status == OrderStatus.Delivered)
             .SumAsync(o => o.Total ?? 0m, cancellationToken);
 
-        var orders = await scope
+        if (isDriver)
+        {
+            var driverOrders = await scope
+                .Include(o => o.OrderItems)
+                .Include(o => o.Driver)
+                .OrderByDescending(o => o.Id)
+                .Take(MaxListItems)
+                .ToListAsync(cancellationToken);
+
+            // Drivers never receive prescription images, product requests or the catalog.
+            return new DashboardDto(
+                Orders: driverOrders.Select(o => ToOrderDto(o, includePrivate: false)).ToList(),
+                Products: Array.Empty<ProductDto>(),
+                Requests: Array.Empty<ProductRequestDto>(),
+                Drivers: Array.Empty<UserDto>(),
+                OrderCount: orderCount,
+                PendingCount: pendingCount,
+                DeliveredCount: deliveredCount,
+                CompletedSales: completedSales);
+        }
+
+        // Admin and Pharmacist: authorized queues, catalog overview and assignable drivers.
+        var staffOrders = await scope
             .Include(o => o.OrderItems)
             .Include(o => o.Driver)
+            .Include(o => o.PrescriptionImages)
+            .Include(o => o.ProductRequests).ThenInclude(r => r.ProductRequestImages)
+            .AsSplitQuery()
             .OrderByDescending(o => o.Id)
-            .Take(MaxDriverOrders)
+            .Take(MaxListItems)
             .ToListAsync(cancellationToken);
 
+        var products = await _db.Products
+            .AsNoTracking()
+            .Include(p => p.Categories)
+            .Include(p => p.ProductImage)
+            .OrderByDescending(p => p.Id)
+            .Take(MaxListItems)
+            .ToListAsync(cancellationToken);
+
+        var requests = await _db.ProductRequests
+            .AsNoTracking()
+            .Include(r => r.ProductRequestImages)
+            .OrderByDescending(r => r.Id)
+            .Take(MaxListItems)
+            .ToListAsync(cancellationToken);
+
+        var drivers = await LoadActiveDriversAsync(cancellationToken);
+
         return new DashboardDto(
-            Orders: orders.Select(ToDriverOrderDto).ToList(),
-            Products: Array.Empty<ProductDto>(),
-            Requests: Array.Empty<ProductRequestDto>(),
-            Drivers: Array.Empty<UserDto>(),
+            Orders: staffOrders.Select(o => ToOrderDto(o, includePrivate: true)).ToList(),
+            Products: products.Select(ToProductDto).ToList(),
+            Requests: requests.Select(ToRequestDto).ToList(),
+            Drivers: drivers,
             OrderCount: orderCount,
             PendingCount: pendingCount,
             DeliveredCount: deliveredCount,
@@ -112,8 +152,44 @@ public sealed class DashboardService : IDashboardService
         return new AccountOverviewDto(orders, addresses, requests);
     }
 
-    // Drivers never receive prescription images or product requests, so those lists stay empty.
-    private static OrderDto ToDriverOrderDto(Order o) => new(
+    // Active users whose only role is Driver. Used by the assignment controls.
+    private async Task<IReadOnlyList<UserDto>> LoadActiveDriversAsync(CancellationToken cancellationToken)
+    {
+        var driverRoleId = await _db.Roles
+            .AsNoTracking()
+            .Where(r => r.Name == AppRoles.Driver)
+            .Select(r => (Guid?)r.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (driverRoleId is not { } roleId)
+        {
+            return Array.Empty<UserDto>();
+        }
+
+        var rows = await _db.Users
+            .AsNoTracking()
+            .Where(u => u.IsActive
+                && _db.UserRoles.Count(ur => ur.UserId == u.Id) == 1
+                && _db.UserRoles.Any(ur => ur.UserId == u.Id && ur.RoleId == roleId))
+            .OrderBy(u => u.FirstName)
+            .ThenBy(u => u.LastName)
+            .ToListAsync(cancellationToken);
+
+        return rows
+            .Select(u => new UserDto(
+                u.Id,
+                u.FirstName,
+                u.LastName,
+                u.Email ?? string.Empty,
+                u.PhoneNumber ?? string.Empty,
+                AppRoles.Driver,
+                u.IsActive,
+                u.PhoneNumberConfirmed))
+            .ToList();
+    }
+
+    // Storage object keys are never exposed; images are identified by id and a generic display name.
+    private static OrderDto ToOrderDto(Order o, bool includePrivate) => new(
         o.Id,
         o.CustomerId,
         o.DriverId,
@@ -143,6 +219,41 @@ public sealed class DashboardService : IDashboardService
         o.ConfirmedAt,
         o.CreatedAt,
         o.UpdatedAt,
-        Array.Empty<ImageDto>(),
-        Array.Empty<ProductRequestDto>());
+        includePrivate
+            ? o.PrescriptionImages
+                .OrderBy(i => i.Id)
+                .Select(i => new ImageDto(i.Id, $"Prescription image {i.Id}"))
+                .ToList()
+            : Array.Empty<ImageDto>(),
+        includePrivate
+            ? o.ProductRequests.OrderBy(r => r.Id).Select(ToRequestDto).ToList()
+            : Array.Empty<ProductRequestDto>());
+
+    private static ProductRequestDto ToRequestDto(ProductRequest r) => new(
+        r.Id,
+        r.OrderId,
+        r.Description,
+        r.Status,
+        r.ReviewedBy,
+        r.ReviewedAt,
+        r.ReviewNotes,
+        r.CreatedAt,
+        r.ProductRequestImages
+            .OrderBy(i => i.Id)
+            .Select(i => new ImageDto(i.Id, $"Request image {i.Id}"))
+            .ToList());
+
+    private static ProductDto ToProductDto(Product p) => new(
+        p.Id,
+        p.NameAr,
+        p.NameEn,
+        p.DescriptionAr,
+        p.DescriptionEn,
+        p.Price,
+        p.Categories.Select(c => c.Id).ToList(),
+        p.BrandId,
+        p.MaxOrderQuantity,
+        p.IsActive,
+        p.IsAvailable,
+        p.ProductImage is null ? null : new ImageDto(p.ProductImage.Id, p.NameEn));
 }

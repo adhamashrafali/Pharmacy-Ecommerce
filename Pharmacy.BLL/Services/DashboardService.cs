@@ -77,13 +77,39 @@ public sealed class DashboardService : IDashboardService
             CompletedSales: completedSales);
     }
 
-    public Task<AccountOverviewDto> AccountAsync(ActorDto actor, CancellationToken cancellationToken = default)
+    public async Task<AccountOverviewDto> AccountAsync(ActorDto actor, CancellationToken cancellationToken = default)
     {
-        // TODO 1: Require active Customer.
-        // TODO 2: Count owned Orders, Addresses and ProductRequests through parent Order.CustomerId.
-        // TODO 3: Return counts only, with no cross-customer data.
-        // Forward cancellationToken to all EF/IO operations; use BusinessException for expected failures.
-        throw new NotImplementedException("DashboardService.AccountAsync is not implemented.");
+        var userId = actor?.UserId ?? Guid.Empty;
+
+        var isActiveCustomer = userId != Guid.Empty
+            && actor!.Role == AppRoles.Customer
+            && await _db.Users
+                .AsNoTracking()
+                .AnyAsync(u => u.Id == userId && u.IsActive, cancellationToken);
+
+        if (!isActiveCustomer)
+        {
+            throw new BusinessException(
+                BusinessError.Forbidden,
+                "Only an active customer can view this overview.",
+                "هذه الصفحة للعميل النشط فقط.");
+        }
+
+        // Counts only, scoped to the signed-in customer. Product requests are owned
+        // through their parent order.
+        var orders = await _db.Orders
+            .AsNoTracking()
+            .CountAsync(o => o.CustomerId == userId, cancellationToken);
+
+        var addresses = await _db.Addresses
+            .AsNoTracking()
+            .CountAsync(a => a.CustomerId == userId, cancellationToken);
+
+        var requests = await _db.ProductRequests
+            .AsNoTracking()
+            .CountAsync(r => r.Order != null && r.Order.CustomerId == userId, cancellationToken);
+
+        return new AccountOverviewDto(orders, addresses, requests);
     }
 
     // Drivers never receive prescription images or product requests, so those lists stay empty.

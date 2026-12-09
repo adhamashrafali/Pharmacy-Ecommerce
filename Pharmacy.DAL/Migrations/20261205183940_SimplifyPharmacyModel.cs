@@ -34,7 +34,7 @@ namespace Pharmacy.DAL.Migrations
                         OR (d.referenced_id=OBJECT_ID(N'dbo.Carts') AND c.name='Version')
                         OR (d.referenced_id=OBJECT_ID(N'dbo.ProductImages') AND c.name IN ('IsPrimary','DisplayOrder'))
                         OR (d.referenced_id=OBJECT_ID(N'dbo.ProductRequests') AND c.name='ApplicationUserId'))
-                      AND d.referencing_id NOT IN (OBJECT_ID(N'dbo.Orders'),OBJECT_ID(N'dbo.OrderItems'),COALESCE(OBJECT_ID(N'dbo.CustomerOrderCounts'),0),COALESCE(OBJECT_ID(N'dbo.DriverOrders'),0),COALESCE(OBJECT_ID(N'dbo.TR_Orders_Locked'),0),COALESCE(OBJECT_ID(N'dbo.TR_OrderItems_Locked'),0)))
+                      AND d.referencing_id NOT IN (OBJECT_ID(N'dbo.Orders'),OBJECT_ID(N'dbo.OrderItems'),OBJECT_ID(N'dbo.ProductImages'),COALESCE(OBJECT_ID(N'dbo.CustomerOrderCounts'),0),COALESCE(OBJECT_ID(N'dbo.DriverOrders'),0),COALESCE(OBJECT_ID(N'dbo.TR_Orders_Locked'),0),COALESCE(OBJECT_ID(N'dbo.TR_OrderItems_Locked'),0)))
                     THROW 51006, 'Other SQL objects depend on removed columns. Review the preflight report first.', 1;
                 DROP TRIGGER IF EXISTS dbo.TR_Orders_Locked;
                 DROP TRIGGER IF EXISTS dbo.TR_OrderItems_Locked;

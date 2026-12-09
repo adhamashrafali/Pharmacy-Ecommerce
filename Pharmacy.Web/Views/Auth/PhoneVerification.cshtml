@@ -1,3 +1,63 @@
+@*
+
 @model PhoneVerificationVm
 @{ViewData["Title"]=Ui.T("تأكيد الهاتف","Verify phone");}
 <section class="panel form-panel"><h1>@ViewData["Title"]</h1><partial name="_AuthNotice" /><form method="post" asp-action="PhoneVerification" asp-area=""><div asp-validation-summary="All" class="text-danger" role="alert"></div><label asp-for="Code">@Ui.T("رمز التحقق","Verification code")</label><input asp-for="Code" type="text" class="form-control" autocomplete="off" /><span asp-validation-for="Code" class="text-danger"></span><button class="btn btn-primary mt-3">@Ui.T("متابعة","Continue")</button></form><form method="post" asp-action="SendPhoneCode"><button class="btn btn-outline-primary mt-3">@Ui.T("إرسال رمز جديد","Send new code")</button></form>@if(TempData["DemoPhoneCode"] is string code){<p>@Ui.T("صندوق رسائل التطوير فقط — لم ترسل رسالة","Development outbox only — no SMS sent"): <bdi>@code</bdi></p>}</section>
+
+
+@model PhoneVerificationVm
+@{
+    ViewData["Title"] = Ui.T("تأكيد الهاتف", "Verify phone");
+}
+<section class="panel form-panel">
+    <h1>@ViewData["Title"]</h1><partial name="_AuthNotice" />
+    @if (ViewData["PhoneVerified"] is true)
+    {
+        <p role="status">@Ui.T("تم تأكيد رقم الهاتف.", "Your phone number is verified.")</p>
+    }
+    else
+    {
+        <form method="post" asp-action="PhoneVerification" asp-area="">
+            <div asp-validation-summary="All" class="text-danger" role="alert"></div>
+            <label asp-for="Code">@Ui.T("رمز التحقق", "Verification code")</label><input asp-for="Code" type="text" class="form-control" autocomplete="one-time-code" inputmode="numeric" />
+            <span asp-validation-for="Code" class="text-danger"></span><button class="btn btn-primary mt-3">@Ui.T("تأكيد الهاتف", "Verify phone")</button>
+        </form>
+        <form method="post" asp-action="SendPhoneCode" asp-area=""><button class="btn btn-outline-primary mt-3">@Ui.T("إرسال رمز التحقق", "Send verification code")</button></form>
+        @if (TempData["DemoPhoneCode"] is string code)
+        {
+            <p>@Ui.T("صندوق رسائل التطوير فقط — لم ترسل رسالة", "Development outbox only — no SMS sent"): <bdi>@code</bdi></p>
+        }
+    }
+</section>
+
+*@
+
+
+@model PhoneVerificationVm
+@{
+    ViewData["Title"] = Ui.T("تأكيد الهاتف", "Verify phone");
+}
+<section class="panel form-panel">
+    <h1>@ViewData["Title"]</h1><partial name="_AuthNotice" />
+    @if (ViewData["PhoneVerified"] is true)
+    {
+        <p role="status">@Ui.T("تم تأكيد رقم الهاتف.", "Your phone number is verified.")</p>
+    }
+    else
+    {
+        <form method="post" asp-action="PhoneVerification" asp-area="">
+            <input type="hidden" asp-for="ReturnUrl" />
+            <div asp-validation-summary="All" class="text-danger" role="alert"></div>
+            <label asp-for="Code">@Ui.T("رمز التحقق", "Verification code")</label><input asp-for="Code" type="text" class="form-control" autocomplete="one-time-code" inputmode="numeric" />
+            <span asp-validation-for="Code" class="text-danger"></span><button class="btn btn-primary mt-3">@Ui.T("تأكيد الهاتف", "Verify phone")</button>
+        </form>
+        <form method="post" asp-action="SendPhoneCode" asp-area="">
+            <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+            <button class="btn btn-outline-primary mt-3">@Ui.T("إرسال رمز التحقق", "Send verification code")</button>
+        </form>
+        @if (TempData["DemoPhoneCode"] is string code)
+        {
+            <p>@Ui.T("صندوق رسائل التطوير فقط — لم ترسل رسالة", "Development outbox only — no SMS sent"): <bdi>@code</bdi></p>
+        }
+    }
+</section>

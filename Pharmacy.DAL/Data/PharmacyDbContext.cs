@@ -393,6 +393,7 @@ public class PharmacyDbContext
             entity.HasKey(e => e.Id).HasName("PK__ProductR__3214EC078D74DF05");
 
             entity.HasIndex(e => new { e.Status, e.CreatedAt }, "IX_ProductRequests_Queue");
+            entity.HasIndex(e => e.CustomerId, "IX_ProductRequests_Customer");
 
             entity.Property(e => e.CreatedAt)
                 .HasPrecision(3)
@@ -414,6 +415,10 @@ public class PharmacyDbContext
                 .HasForeignKey(d => d.OrderId)
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("FK_ProductRequests_Orders");
+            entity.HasOne(d => d.Customer).WithMany(p => p.ProductRequests)
+               .HasForeignKey(d => d.CustomerId)
+               .OnDelete(DeleteBehavior.Restrict)
+               .HasConstraintName("FK_ProductRequests_Customers");
         });
 
         modelBuilder.Entity<ProductRequestImage>(entity =>

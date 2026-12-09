@@ -1,2 +1,9 @@
+@* @inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment HostEnvironment
+@if(HostEnvironment.IsDevelopment()){<p class="alert alert-info">@Ui.T("تجربة تطوير فقط. الحسابات مؤقتة ولا تُرسل رسائل بريد أو SMS.","Development demo only. Accounts are temporary; no email or SMS is sent.")</p>} *@
+
+
 @inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment HostEnvironment
-@if(HostEnvironment.IsDevelopment()){<p class="alert alert-info">@Ui.T("تجربة تطوير فقط. الحسابات مؤقتة ولا تُرسل رسائل بريد أو SMS.","Development demo only. Accounts are temporary; no email or SMS is sent.")</p>}
+@if (HostEnvironment.IsDevelopment())
+{
+    <p class="alert alert-info">@Ui.T("بيئة تطوير. تظهر رموز التحقق وروابط الاستعادة على الشاشة أو في السجل ولا تُرسل رسائل بريد أو SMS.", "Development environment. Verification codes and reset links appear on screen or in the log; no email or SMS is sent.")</p>
+}

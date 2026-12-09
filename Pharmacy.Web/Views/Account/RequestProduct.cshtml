@@ -1,0 +1,15 @@
+﻿@model ManualProductRequestVm
+@{
+    ViewData["Title"] = Ui.T("طلب منتج غير موجود في المتجر", "Request an unlisted product");
+}
+<partial name="_AccountNav" />
+<section class="section-heading"><h1>@ViewData["Title"]</h1></section>
+<form method="post" enctype="multipart/form-data" class="panel form-panel">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <label asp-for="Description">@Ui.T("اسم المنتج أو وصفه", "Product name or description")</label>
+    <textarea asp-for="Description" class="form-control" rows="4" maxlength="1000"></textarea>
+    <span asp-validation-for="Description" class="text-danger"></span>
+    <label asp-for="Images">@Ui.T("صورة العبوة اختيارية (حتى 5 صور PNG/JPEG، بحد أقصى 5 ميجابايت لكل صورة)", "Package photos are optional (up to five PNG/JPEG images, 5 MB each)")</label>
+    <input asp-for="Images" type="file" accept="image/png,image/jpeg" multiple class="form-control" />
+    <button class="btn btn-primary mt-3">@Ui.T("إرسال للصيدلي", "Send to pharmacist")</button>
+</form>

@@ -35,7 +35,8 @@ public class ApplicationUser : IdentityUser<Guid>
 
     public virtual ICollection<ProductRequest> ReviewedRequests { get; set; }
         = new List<ProductRequest>();
-
+    public virtual ICollection<ProductRequest> ProductRequests { get; set; }
+       = new List<ProductRequest>();
     public virtual ICollection<Order> ReviewedOrders { get; set; }
     = new List<Order>();
 }

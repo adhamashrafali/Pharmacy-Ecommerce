@@ -1,5 +1,7 @@
-using Microsoft.AspNetCore.Authentication.Cookies;
+﻿using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication;
+using Pharmacy.BLL;
+using Pharmacy.BLL.Storage;
 using Pharmacy.Web.Services;
 using Microsoft.EntityFrameworkCore;
 using Pharmacy.DAL.Data;
@@ -36,6 +38,8 @@ namespace Pharmacy.Web
             builder.Services.AddSession(options => { options.Cookie.Name = ".PharmaCare.Demo"; options.Cookie.IsEssential = true; options.IdleTimeout = TimeSpan.FromHours(4); });
             builder.Services.AddScoped<Pharmacy.Web.Models.UiText>();
             builder.Services.AddScoped<Pharmacy.Web.Services.IPharmacyUiService, Pharmacy.Web.Services.MockPharmacy>();
+            builder.Services.AddSingleton<IFileStorage, LocalFileStorage>();
+            builder.Services.AddPharmacyBusinessServices();
 
             builder.Services.AddDbContext<PharmacyDbContext>(options =>
                 options.UseSqlServer(builder.Configuration.GetConnectionString("Pharmacy")));

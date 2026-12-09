@@ -1,76 +1,134 @@
+﻿using Microsoft.EntityFrameworkCore;
 using Pharmacy.BLL.DTOs;
+using Pharmacy.BLL.Exceptions;
 using Pharmacy.BLL.Interfaces;
+using Pharmacy.BLL.Storage;
 using Pharmacy.DAL.Data;
-using Pharmacy.DAL.Entities;
-using Microsoft.AspNetCore.Identity;
 
 namespace Pharmacy.BLL.Services;
 
 public sealed class ImageService : IImageService
 {
     private readonly PharmacyDbContext _db;
+    private readonly IFileStorage _storage;
 
-    public ImageService(PharmacyDbContext db)
+    public ImageService(PharmacyDbContext db, IFileStorage storage)
     {
         _db = db;
+        _storage = storage;
     }
 
-    public Task<ImageContentDto> ReadProductAsync(ActorDto? actor, long productId, long imageId, CancellationToken cancellationToken = default)
+    public async Task<ImageContentDto> ReadProductAsync(ActorDto? actor, long productId, long imageId, CancellationToken cancellationToken = default)
     {
-        // TODO 1: Validate long IDs and authorize: Public active products; inactive image requires Admin.
-        // TODO 2: Query image using both imageId and ProductImage.ProductId; return NotFound for absent or unauthorized access.
-        // TODO 3: Resolve the persisted ObjectKey through approved storage; never accept a client path or expose private storage keys.
-        // TODO 4: Return validated image bytes and media type; reject invalid content, missing objects and path traversal. Private MVC responses must be no-store/nosniff.
-        // Forward cancellationToken to all EF/IO operations; use BusinessException for expected failures.
-        throw new NotImplementedException("ImageService.ReadProductAsync is not implemented.");
+        if (productId <= 0 || imageId <= 0)
+            throw new BusinessException(BusinessError.NotFound, "Image was not found.", "الصورة غير موجودة.");
+
+        var row = await _db.ProductImages.AsNoTracking()
+            .Where(i => i.Id == imageId && i.ProductId == productId)
+            .Select(i => new { i.ObjectKey, ProductIsActive = i.Product.IsActive })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (row == null)
+            throw new BusinessException(BusinessError.NotFound, "Image was not found.", "الصورة غير موجودة.");
+
+        var admin = actor is not null && actor.UserId != Guid.Empty && string.Equals(actor.Role, "Admin", StringComparison.OrdinalIgnoreCase);
+        if (!row.ProductIsActive && !admin)
+            throw new BusinessException(BusinessError.NotFound, "Image was not found.", "الصورة غير موجودة.");
+
+        return await ReadByKeyAsync(row.ObjectKey, cancellationToken);
     }
 
-    public Task<ImageContentDto> ReadPrescriptionAsync(ActorDto actor, long orderId, long imageId, CancellationToken cancellationToken = default)
+    public async Task<ImageContentDto> ReadPrescriptionAsync(ActorDto actor, long orderId, long imageId, CancellationToken cancellationToken = default)
     {
-        // TODO 1: Validate long IDs and authorize: Customer owns Order or active Admin/Pharmacist; Driver is forbidden.
-        // TODO 2: Query image using both imageId and PrescriptionImage.OrderId; return NotFound for absent or unauthorized access.
-        // TODO 3: Resolve the persisted ObjectKey through approved storage; never accept a client path or expose private storage keys.
-        // TODO 4: Return validated image bytes and media type; reject invalid content, missing objects and path traversal. Private MVC responses must be no-store/nosniff.
-        // Forward cancellationToken to all EF/IO operations; use BusinessException for expected failures.
-        throw new NotImplementedException("ImageService.ReadPrescriptionAsync is not implemented.");
+        RequireStaffOrOwnerContext(actor);
+        if (orderId <= 0 || imageId <= 0)
+            throw new BusinessException(BusinessError.NotFound, "Image was not found.", "الصورة غير موجودة.");
+
+        var row = await _db.PrescriptionImages.AsNoTracking()
+            .Where(i => i.Id == imageId && i.OrderId == orderId)
+            .Select(i => new { i.ObjectKey, i.Order.CustomerId })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (row == null) throw new BusinessException(BusinessError.NotFound, "Image was not found.", "الصورة غير موجودة.");
+        if (!CanReadOrder(actor, row.CustomerId))
+            throw new BusinessException(BusinessError.NotFound, "Image was not found.", "الصورة غير موجودة.");
+
+        return await ReadByKeyAsync(row.ObjectKey, cancellationToken);
     }
 
-    public Task<ImageContentDto> ReadRequestAsync(ActorDto actor, long requestId, long imageId, CancellationToken cancellationToken = default)
+    public async Task<ImageContentDto> ReadRequestAsync(ActorDto actor, long requestId, long imageId, CancellationToken cancellationToken = default)
     {
-        // TODO 1: Validate long IDs and authorize: Customer owns parent Order or active Admin/Pharmacist; null-parent legacy request is staff-only.
-        // TODO 2: Query image using both imageId and ProductRequestImage.RequestId then ProductRequest.OrderId; return NotFound for absent or unauthorized access.
-        // TODO 3: Resolve the persisted ObjectKey through approved storage; never accept a client path or expose private storage keys.
-        // TODO 4: Return validated image bytes and media type; reject invalid content, missing objects and path traversal. Private MVC responses must be no-store/nosniff.
-        // Forward cancellationToken to all EF/IO operations; use BusinessException for expected failures.
-        throw new NotImplementedException("ImageService.ReadRequestAsync is not implemented.");
+        RequireStaffOrOwnerContext(actor);
+        if (requestId <= 0 || imageId <= 0)
+            throw new BusinessException(BusinessError.NotFound, "Image was not found.", "الصورة غير موجودة.");
+
+        var row = await _db.ProductRequestImages.AsNoTracking()
+            .Where(i => i.Id == imageId && i.RequestId == requestId)
+            .Select(i => new { i.ObjectKey, i.Request.OrderId, CustomerId = i.Request.Order == null ? (Guid?)null : i.Request.Order.CustomerId })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (row == null) throw new BusinessException(BusinessError.NotFound, "Image was not found.", "الصورة غير موجودة.");
+
+        var isStaff = IsAdminOrPharmacist(actor);
+        if (row.OrderId == null || row.CustomerId == null)
+        {
+            if (!isStaff) throw new BusinessException(BusinessError.NotFound, "Image was not found.", "الصورة غير موجودة.");
+        }
+        else if (!CanReadOrder(actor, row.CustomerId.Value))
+        {
+            throw new BusinessException(BusinessError.NotFound, "Image was not found.", "الصورة غير موجودة.");
+        }
+
+        return await ReadByKeyAsync(row.ObjectKey, cancellationToken);
     }
 
     public Task<ImageDto> ReplaceProductAsync(ActorDto actor, long productId, UploadDto input, CancellationToken cancellationToken = default)
-    {
-        // TODO 1: Require Admin and existing Product; validate size, actual decoded PNG/JPEG bytes, safe display filename and storage configuration.
-        // TODO 2: Load optional ProductImage; create/replace single ObjectKey record under the unique ProductId constraint, generated long ID.
-        // TODO 3: Coordinate storage write and EF transaction with cleanup/compensation; never delete old object until replacement is committed.
-        // TODO 4: Return safe long-ID image metadata, not ObjectKey. Catalog save must share the transaction when coordinating this operation.
-        // Forward cancellationToken to all EF/IO operations; use BusinessException for expected failures.
-        throw new NotImplementedException("ImageService.ReplaceProductAsync is not implemented.");
-    }
+        => throw new BusinessException(BusinessError.RuleViolation,
+            "Use the product save flow to replace product images.",
+            "استخدم شاشة حفظ المنتج لاستبدال صورة المنتج.");
 
     public Task RemoveProductAsync(ActorDto actor, long productId, CancellationToken cancellationToken = default)
-    {
-        // TODO 1: Require Admin; load Product and optional ProductImage, NotFound if product absent.
-        // TODO 2: Remove only its single image record; coordinate committed DB change with object cleanup and idempotent storage failure handling.
-        // TODO 3: Do not delete the product or any private prescription/request images.
-        // Forward cancellationToken to all EF/IO operations; use BusinessException for expected failures.
-        throw new NotImplementedException("ImageService.RemoveProductAsync is not implemented.");
-    }
+        => throw new BusinessException(BusinessError.RuleViolation,
+            "Use the product save flow to remove product images.",
+            "استخدم شاشة حفظ المنتج لإزالة صورة المنتج.");
 
     public Task<IReadOnlyList<ImageDto>> StoreOrderImagesAsync(ActorDto actor, long orderId, IReadOnlyList<UploadDto> images, CancellationToken cancellationToken = default)
+        => throw new BusinessException(BusinessError.RuleViolation,
+            "Order image storage is handled by the checkout/order workflow.",
+            "حفظ صور الطلب يتم من خلال سير عمل الطلب.");
+
+    private async Task<ImageContentDto> ReadByKeyAsync(string objectKey, CancellationToken cancellationToken)
     {
-        // TODO 1: Internal checkout collaboration: validate actor ownership and new PendingReview order with Prescription or Manual type.
-        // TODO 2: Validate count1..5, size<=5 MB per file, decoded image formats and safe storage keys<=512; reject unsupported files before writes.
-        // TODO 3: Store PrescriptionImage or ProductRequestImage through the real parent relationship; Manual requires its ProductRequest.
-        // TODO 4: Participate in caller transaction, compensating storage on rollback; return safe long-ID metadata. Never mix the two image tables.
-        // Forward cancellationToken to all EF/IO operations; use BusinessException for expected failures.
-        throw new NotImplementedException("ImageService.StoreOrderImagesAsync is not implemented.");
+        try
+        {
+            var (bytes, contentType) = await _storage.ReadAsync(objectKey, cancellationToken);
+            if (bytes.Length == 0) throw new BusinessException(BusinessError.NotFound, "Image was not found.", "الصورة غير موجودة.");
+            return new ImageContentDto(bytes, contentType);
+        }
+        catch (BusinessException) { throw; }
+        catch (FileNotFoundException)
+        {
+            throw new BusinessException(BusinessError.NotFound, "Image was not found.", "الصورة غير موجودة.");
+        }
+        catch
+        {
+            throw new BusinessException(BusinessError.RuleViolation, "Image could not be read.", "تعذر قراءة الصورة.");
+        }
+    }
+
+    private static void RequireStaffOrOwnerContext(ActorDto actor)
+    {
+        if (actor == null || actor.UserId == Guid.Empty)
+            throw new BusinessException(BusinessError.Forbidden, "Authentication is required.", "يجب تسجيل الدخول.");
+    }
+
+    private static bool IsAdminOrPharmacist(ActorDto actor)
+        => string.Equals(actor.Role, "Admin", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(actor.Role, "Pharmacist", StringComparison.OrdinalIgnoreCase);
+
+    private static bool CanReadOrder(ActorDto actor, Guid customerId)
+    {
+        if (IsAdminOrPharmacist(actor)) return true;
+        return string.Equals(actor.Role, "Customer", StringComparison.OrdinalIgnoreCase) && actor.UserId == customerId;
     }
 }

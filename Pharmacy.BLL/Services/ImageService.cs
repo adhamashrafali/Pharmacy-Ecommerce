@@ -64,8 +64,8 @@ public sealed class ImageService : IImageService
         if (requestId <= 0 || imageId <= 0) throw NotFound();
         var user = await RequireActorAsync(actor, [AppRoles.Customer, AppRoles.Admin, AppRoles.Pharmacist], cancellationToken);
         var owner = await _db.ProductRequests.AsNoTracking().Where(r => r.Id == requestId)
-            .Select(r => new { r.OrderId, r.CustomerId, ParentCustomerId = r.Order == null ? (Guid?)null : r.Order.CustomerId }).SingleOrDefaultAsync(cancellationToken);
-        if (owner is null || actor.Role == AppRoles.Customer && owner.CustomerId != user.Id && owner.ParentCustomerId != user.Id) throw NotFound();
+            .Select(r => new { r.CustomerId, ParentCustomerId = r.Order == null ? (Guid?)null : r.Order.CustomerId }).SingleOrDefaultAsync(cancellationToken);
+        if (owner is null || actor.Role == AppRoles.Customer && (owner.ParentCustomerId ?? owner.CustomerId) != user.Id) throw NotFound();
         var key = await _db.ProductRequestImages.AsNoTracking().Where(i => i.Id == imageId && i.RequestId == requestId).Select(i => i.ObjectKey).SingleOrDefaultAsync(cancellationToken);
         if (key is null) throw NotFound();
         var bytes = await ReadBytesAsync(key, cancellationToken);
@@ -107,8 +107,7 @@ public sealed class ImageService : IImageService
 
     internal async Task StageOrderImagesAsync(Order order, IReadOnlyList<UploadDto> images, List<string> keys, CancellationToken ct)
     {
-        var validated = images.Select(image => order.OrderType == OrderType.Prescription
-            ? ValidatePrescriptionUpload(image) : Validate(image)).ToList();
+        var validated = images.Select(ValidateOrderUpload).ToList();
         foreach (var image in validated)
         {
             var key = await _storage.PutAsync(image.Bytes, image.Extension, ct);
@@ -125,7 +124,7 @@ public sealed class ImageService : IImageService
         foreach (var key in keys) await DeleteBestEffortAsync(key, CancellationToken.None);
     }
 
-    private static (byte[] Bytes, string Extension, string ContentType, string FileName) ValidatePrescriptionUpload(UploadDto input)
+    private static (byte[] Bytes, string Extension, string ContentType, string FileName) ValidateOrderUpload(UploadDto input)
     {
         var decoded = Validate(input);
         var extension = Path.GetExtension(input.FileName);
@@ -134,7 +133,7 @@ public sealed class ImageService : IImageService
             : string.Equals(extension, ".jpg", StringComparison.OrdinalIgnoreCase) ||
               string.Equals(extension, ".jpeg", StringComparison.OrdinalIgnoreCase);
         if (!matchingExtension || !string.Equals(input.ContentType, decoded.ContentType, StringComparison.OrdinalIgnoreCase))
-            throw Invalid("The prescription file extension and type must match its PNG or JPEG content.");
+            throw Invalid("The image file extension and type must match its PNG or JPEG content.");
         return decoded;
     }
 
@@ -157,7 +156,7 @@ public sealed class ImageService : IImageService
         else existing = await _db.PrescriptionImages.CountAsync(i => i.OrderId == orderId, cancellationToken);
         if (existing + images.Count > MaxFiles) throw Invalid("An order can have at most five images.");
 
-        var validated = images.Select(image => order.OrderType == OrderType.Prescription ? ValidatePrescriptionUpload(image) : Validate(image)).ToList(); // Reject every bad file before writing any object.
+        var validated = images.Select(ValidateOrderUpload).ToList(); // Reject every bad file before writing any object.
         var keys = new List<string>();
         try
         {

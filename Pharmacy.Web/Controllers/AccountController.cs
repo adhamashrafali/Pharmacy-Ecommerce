@@ -108,38 +108,4 @@ public class AccountController(UiText ui, IProductRequestService requestService,
         return View("RequestsDatabase", result.Items);
     }
 
-    [HttpGet, ActionName("Request")]
-    public IActionResult ProductRequest(CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        return View("RequestProduct", new ManualProductRequestVm());
-    }
-
-    [HttpPost, ActionName("Request"), RequestSizeLimit(30_000_000), Pharmacy.Web.Filters.RequireVerifiedPhone]
-    public async Task<IActionResult> SubmitProductRequest(ManualProductRequestVm model, CancellationToken cancellationToken)
-    {
-        if (model.Images.Count > 5) ModelState.AddModelError("Images", ui.T("الحد الأقصى خمس صور", "Maximum five images"));
-        if (string.IsNullOrWhiteSpace(model.Description) && model.Images.Count == 0) ModelState.AddModelError("Description", ui.T("أدخل وصفاً أو أرفق صورة للمنتج", "Enter a description or attach a product image"));
-        if (!ModelState.IsValid) return View("RequestProduct", model);
-        var uploads = new List<UploadDto>();
-        foreach (var file in model.Images)
-        {
-            if (file.Length is <= 0 or > 5 * 1024 * 1024) { ModelState.AddModelError("Images", ui.T("كل صورة يجب ألا تتجاوز 5 ميجابايت", "Each image must be no larger than 5 MB")); continue; }
-            await using var stream = new MemoryStream(); await file.CopyToAsync(stream, cancellationToken);
-            uploads.Add(new UploadDto(file.FileName, file.ContentType, stream.ToArray()));
-        }
-        if (!ModelState.IsValid) return View("RequestProduct", model);
-        try
-        {
-            await requestService.SubmitAsync(Actor, new SubmitManualRequestDto(model.Description, uploads), cancellationToken);
-            TempData["Message"] = ui.T("تم إرسال طلب المنتج للصيدلي", "Product request sent to the pharmacist");
-            return RedirectToAction(nameof(Requests));
-        }
-        catch (BusinessException ex)
-        {
-            ModelState.AddModelError(ex.Field ?? "", ui.T(ex.MessageAr, ex.Message));
-            return View("RequestProduct", model);
-        }
-    }
-
 }

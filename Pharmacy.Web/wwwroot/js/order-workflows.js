@@ -1,5 +1,5 @@
 "use strict";
-// Presentation only. Every posted choice is revalidated by the development adapter.
+// Presentation only. Every posted choice is revalidated on the server.
 document.querySelectorAll('[data-image-upload]').forEach(container => {
     const input = container.querySelector('input[type=file]');
     const preview = container.querySelector('[data-image-previews]');

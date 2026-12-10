@@ -1,29 +1,25 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
-	<PropertyGroup>
-		<TargetFramework>net10.0</TargetFramework>
-		<ImplicitUsings>enable</ImplicitUsings>
-		<Nullable>enable</Nullable>
-	</PropertyGroup>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
 
-	<ItemGroup>
-		<Folder Include="DTOs\" />
-		<Folder Include="Mappings\" />
-		<Folder Include="Validators\" />
-	</ItemGroup>
+  <ItemGroup>
+    <Folder Include="DTOs\" />
+    <Folder Include="Mappings\" />
+    <Folder Include="Validators\" />
+  </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
+    <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="10.0.15" />
+  </ItemGroup>
 
-	<ItemGroup>
-		<PackageReference Include="SkiaSharp" Version="4.159.0" />
-		<PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="10.0.15" />
-	</ItemGroup>
-	<ItemGroup>
-		<ProjectReference Include="..\Pharmacy.DAL\Pharmacy.DAL.csproj" />
-	</ItemGroup>
-
-	<ItemGroup>
-		<FrameworkReference Include="Microsoft.AspNetCore.App" />
-	</ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Pharmacy.DAL\Pharmacy.DAL.csproj" />
+  </ItemGroup>
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

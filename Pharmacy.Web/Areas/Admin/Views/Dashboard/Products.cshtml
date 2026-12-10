@@ -1,4 +1,10 @@
-@model List<ProductVm>
-@{ViewData["Title"]=Ui.T("إدارة المنتجات","Manage products");}
-<div class="section-heading"><h1>@ViewData["Title"]</h1><a class="btn btn-primary" href="/Admin/Dashboard/Product">@Ui.T("＋ إضافة منتج","＋ Add product")</a></div><div class="panel table-responsive"><table class="table align-middle"><thead><tr><th>@Ui.T("المنتج","Product")</th><th>@Ui.T("السعر","Price")</th><th>@Ui.T("متوفر","Available")</th><th>@Ui.T("نشط","Active")</th><th></th></tr></thead><tbody>@foreach(var p in Model){<tr><td><strong>@Ui.T(p.NameAr,p.NameEn)</strong><small class="d-block">@Pharmacy.BrandName(p.BrandId)</small></td><td>@Ui.Money(p.Price)</td><td>@Ui.T(p.IsAvailable?"نعم":"لا",p.IsAvailable?"Yes":"No")</td><td>@Ui.T(p.IsActive?"نعم":"لا",p.IsActive?"Yes":"No")</td><td><a href="/Admin/Dashboard/Product/@p.Id">@Ui.T("تعديل","Edit")</a></td></tr>}</tbody></table></div>
-
+﻿@model List<ProductVm>
+@{ViewData["Title"]=Ui.T("إدارة المنتجات","Manage products"); var brandNames = ViewBag.BrandNames as IDictionary<int,string> ?? new Dictionary<int,string>(); string BrandName(int? id)=> id.HasValue && brandNames.TryGetValue(id.Value,out var n) ? n : "—"; }
+<div class="section-heading"><h1>@ViewData["Title"]</h1><a class="btn btn-primary" href="/Admin/Dashboard/Product">@Ui.T("➕ إضافة منتج","➕ Add product")</a></div>
+@if(TempData["Message"]!=null){<div class="alert alert-success">@TempData["Message"]</div>}
+@if(TempData["Error"]!=null){<div class="alert alert-danger">@TempData["Error"]</div>}
+<div class="panel table-responsive"><table class="table align-middle"><thead><tr><th>@Ui.T("المنتج","Product")</th><th>@Ui.T("السعر","Price")</th><th>@Ui.T("متوفر","Available")</th><th>@Ui.T("نشط","Active")</th><th></th></tr></thead><tbody>
+@foreach(var p in Model){
+<tr><td><strong>@Ui.T(p.NameAr,p.NameEn)</strong><small class="d-block">@BrandName(p.BrandId)</small></td><td>@Ui.Money(p.Price)</td><td>@Ui.T(p.IsAvailable?"نعم":"لا",p.IsAvailable?"Yes":"No")</td><td>@Ui.T(p.IsActive?"نعم":"لا",p.IsActive?"Yes":"No")</td><td><a href="/Admin/Dashboard/Product/@p.Id">@Ui.T("تعديل","Edit")</a></td></tr>
+}
+</tbody></table></div>

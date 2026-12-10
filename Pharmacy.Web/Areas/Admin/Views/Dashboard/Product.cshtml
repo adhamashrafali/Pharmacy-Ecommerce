@@ -1,4 +1,29 @@
-@model ProductVm
-@{ViewData["Title"]=Ui.T("بيانات المنتج","Product editor");}
-<h1>@ViewData["Title"]</h1><form method="post" enctype="multipart/form-data" class="panel form-panel"><input asp-for="Id" type="hidden" /><div asp-validation-summary="All" class="text-danger" role="alert"></div><div class="form-grid"><div><label asp-for="NameAr">@Ui.T("الاسم بالعربية","Arabic name")</label><input asp-for="NameAr" class="form-control" required /></div><div><label asp-for="NameEn">@Ui.T("الاسم بالإنجليزية","English name")</label><input asp-for="NameEn" class="form-control" required /></div><div><label asp-for="Price">@Ui.T("السعر","Price")</label><input asp-for="Price" type="number" step="0.01" min="0.01" class="form-control" /></div><div><label asp-for="CategoryIds">@Ui.T("القسم","Category")</label><select asp-for="CategoryIds" multiple class="form-select">@foreach(var c in Pharmacy.State.Categories){<option value="@c.Id">@Ui.T(c.NameAr,c.NameEn)</option>}</select></div><div><label asp-for="BrandId">@Ui.T("العلامة التجارية","Brand")</label><select asp-for="BrandId" class="form-select"><option value="">@Ui.T("بدون علامة تجارية","No brand")</option>@foreach(var b in Pharmacy.State.Brands){<option value="@b.Id">@b.Name</option>}</select></div><div><label asp-for="MaxOrderQuantity">@Ui.T("الحد الأقصى لكل طلب","Maximum per order")</label><input asp-for="MaxOrderQuantity" type="number" min="1"  class="form-control" /></div></div><p class="muted">@Ui.T("اترك الحد الأقصى فارغاً لعدم تحديد حد خاص للمنتج. يمكن اختيار عدة أقسام.","Leave the maximum blank for no product-specific limit. Multiple categories can be selected.")</p><label asp-for="ImageUpload">@Ui.T("صورة المنتج (واحدة)","Product image (one)")</label><input asp-for="ImageUpload" type="file" accept="image/png,image/jpeg" class="form-control" />@if(Model.Image!=null){<img class="attachment-preview" src="/ProductImages/Image?productId=@Model.Id&amp;imageId=@Model.Image.Id" alt="@Ui.T(Model.NameAr,Model.NameEn)" /><label><input asp-for="RemoveImage" /> @Ui.T("إزالة الصورة الحالية","Remove current image")</label>}<label asp-for="DescriptionAr">@Ui.T("الوصف بالعربية","Arabic description")</label><textarea asp-for="DescriptionAr" class="form-control"></textarea><label asp-for="DescriptionEn">@Ui.T("الوصف بالإنجليزية","English description")</label><textarea asp-for="DescriptionEn" class="form-control"></textarea><div class="actions"><label><input asp-for="IsActive" /> @Ui.T("نشط","Active")</label><label><input asp-for="IsAvailable" /> @Ui.T("متوفر","Available")</label></div><button class="btn btn-primary">@Ui.T("حفظ المنتج","Save product")</button> <a class="btn btn-light" href="/Admin/Dashboard/Products">@Ui.T("إلغاء","Cancel")</a></form>
-
+﻿@model ProductVm
+@{ViewData["Title"]=Ui.T("بيانات المنتج","Product editor"); var brands = ViewBag.Brands as List<BrandVm> ?? new(); var categories = ViewBag.Categories as List<CategoryVm> ?? new(); }
+<h1>@ViewData["Title"]</h1>
+<form method="post" enctype="multipart/form-data" class="panel form-panel">
+<input asp-for="Id" type="hidden" />
+<div asp-validation-summary="All" class="text-danger" role="alert"></div>
+<div class="form-grid">
+<div><label asp-for="NameAr">@Ui.T("الاسم بالعربية","Arabic name")</label><input asp-for="NameAr" class="form-control" required maxlength="200" /></div>
+<div><label asp-for="NameEn">@Ui.T("الاسم بالإنجليزية","English name")</label><input asp-for="NameEn" class="form-control" required maxlength="200" /></div>
+<div><label asp-for="Price">@Ui.T("السعر","Price")</label><input asp-for="Price" type="number" step="0.01" min="0.01" class="form-control" /></div>
+<div><label for="CategoryIds">@Ui.T("الأقسام","Categories")</label>
+<select id="CategoryIds" name="CategoryIds" multiple class="form-select">
+@foreach(var c in categories){<option value="@c.Id" selected="@(Model.CategoryIds.Contains(c.Id))">@Ui.T(c.NameAr,c.NameEn)</option>}
+</select></div>
+<div><label asp-for="BrandId">@Ui.T("العلامة التجارية","Brand")</label>
+<select asp-for="BrandId" class="form-select"><option value="">@Ui.T("بدون علامة تجارية","No brand")</option>
+@foreach(var b in brands){<option value="@b.Id" selected="@(Model.BrandId==b.Id)">@b.Name</option>}
+</select></div>
+<div><label asp-for="MaxOrderQuantity">@Ui.T("الحد الأقصى للطلب","Maximum per order")</label><input asp-for="MaxOrderQuantity" type="number" min="1" class="form-control" /></div>
+</div>
+<p class="muted">@Ui.T("اترك الحد الأقصى فارغًا إذا لم يكن هناك حد خاص بالمنتج. يمكنك اختيار أكثر من قسم.","Leave the maximum blank for no product-specific limit. Multiple categories can be selected.")</p>
+<label asp-for="ImageUpload">@Ui.T("صورة المنتج (واحدة)","Product image (one)")</label>
+<input asp-for="ImageUpload" type="file" accept="image/png,image/jpeg" class="form-control" />
+@if(Model.Image!=null){<img class="attachment-preview" src="/ProductImages/Image?productId=@Model.Id&amp;imageId=@Model.Image.Id" alt="@Ui.T(Model.NameAr,Model.NameEn)" /><label><input asp-for="RemoveImage" /> @Ui.T("إزالة الصورة الحالية","Remove current image")</label>}
+<label asp-for="DescriptionAr">@Ui.T("الوصف بالعربية","Arabic description")</label><textarea asp-for="DescriptionAr" class="form-control"></textarea>
+<label asp-for="DescriptionEn">@Ui.T("الوصف بالإنجليزية","English description")</label><textarea asp-for="DescriptionEn" class="form-control"></textarea>
+<div class="actions"><label><input asp-for="IsActive" /> @Ui.T("نشط","Active")</label><label><input asp-for="IsAvailable" /> @Ui.T("متوفر","Available")</label></div>
+<button class="btn btn-primary">@Ui.T("حفظ المنتج","Save product")</button> <a class="btn btn-light" href="/Admin/Dashboard/Products">@Ui.T("إلغاء","Cancel")</a>
+</form>

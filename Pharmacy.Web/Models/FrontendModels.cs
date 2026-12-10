@@ -1,4 +1,4 @@
-using Pharmacy.DAL.Enums;
+﻿using Pharmacy.DAL.Enums;
 using System.ComponentModel.DataAnnotations;
 
 namespace Pharmacy.Web.Models;
@@ -8,10 +8,12 @@ public sealed class ProductVm
     public long Id { get; set; }
     [Required, StringLength(200)] public string NameAr { get; set; } = "";
     [Required, StringLength(200)] public string NameEn { get; set; } = "";
-    public string DescriptionAr { get; set; } = "منتج للعناية بصحتك اليومية. استشر الصيدلي واتبع التعليمات على العبوة.";
+    public string DescriptionAr { get; set; } = "منتج للعناية اليومية. استشر الصيدلي واتبع إرشادات العبوة.";
     public string DescriptionEn { get; set; } = "Care for your everyday wellbeing. Consult your pharmacist and follow the pack instructions.";
     public List<int> CategoryIds { get; set; } = [];
     public int? BrandId { get; set; }
+    public string BrandName { get; set; } = "";
+    public List<string> CategoryNames { get; set; } = [];
     [Range(typeof(decimal), "0.01", "9999999999999999.99")] public decimal Price { get; set; }
     public bool IsAvailable { get; set; } = true;
     public bool IsActive { get; set; } = true;
@@ -22,12 +24,13 @@ public sealed class ProductVm
     public string Color { get; set; } = "#087f65";
     public string Pack { get; set; } = "24";
 }
+
 public sealed class CategoryVm
 {
     public int Id { get; set; }
     [Required, StringLength(200)] public string NameAr { get; set; } = "";
     [Required, StringLength(200)] public string NameEn { get; set; } = "";
-    public string Symbol { get; set; } = "✚";
+    public string Symbol { get; set; } = "âœš";
     public bool IsActive { get; set; } = true;
 }
 public sealed class BrandVm
@@ -83,11 +86,11 @@ public sealed class AddressVm : IValidatableObject
     [StringLength(200)] public string? Landmark { get; set; }
     public int ZoneId { get; set; } = 1;
     public bool IsDefault { get; set; }
-    [Required(ErrorMessage = "Select your delivery location on the map / حدد موقع التوصيل على الخريطة")]
-    [Range(typeof(decimal), "-90", "90", ErrorMessage = "Choose a valid location on the map / اختر موقعاً صالحاً على الخريطة")]
+    [Required(ErrorMessage = "Select your delivery location on the map / Ø­Ø¯Ø¯ Ù…ÙˆÙ‚Ø¹ Ø§Ù„ØªÙˆØµÙŠÙ„ Ø¹Ù„Ù‰ Ø§Ù„Ø®Ø±ÙŠØ·Ø©")]
+    [Range(typeof(decimal), "-90", "90", ErrorMessage = "Choose a valid location on the map / Ø§Ø®ØªØ± Ù…ÙˆÙ‚Ø¹Ø§Ù‹ ØµØ§Ù„Ø­Ø§Ù‹ Ø¹Ù„Ù‰ Ø§Ù„Ø®Ø±ÙŠØ·Ø©")]
     public decimal? Latitude { get; set; }
-    [Required(ErrorMessage = "Select your delivery location on the map / حدد موقع التوصيل على الخريطة")]
-    [Range(typeof(decimal), "-180", "180", ErrorMessage = "Choose a valid location on the map / اختر موقعاً صالحاً على الخريطة")]
+    [Required(ErrorMessage = "Select your delivery location on the map / Ø­Ø¯Ø¯ Ù…ÙˆÙ‚Ø¹ Ø§Ù„ØªÙˆØµÙŠÙ„ Ø¹Ù„Ù‰ Ø§Ù„Ø®Ø±ÙŠØ·Ø©")]
+    [Range(typeof(decimal), "-180", "180", ErrorMessage = "Choose a valid location on the map / Ø§Ø®ØªØ± Ù…ÙˆÙ‚Ø¹Ø§Ù‹ ØµØ§Ù„Ø­Ø§Ù‹ Ø¹Ù„Ù‰ Ø§Ù„Ø®Ø±ÙŠØ·Ø©")]
     public decimal? Longitude { get; set; }
 
     public AddressVm Snapshot() => (AddressVm)MemberwiseClone();
@@ -95,7 +98,7 @@ public sealed class AddressVm : IValidatableObject
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         if (Latitude.HasValue != Longitude.HasValue)
-            yield return new ValidationResult("Choose a valid location on the map / اختر موقعاً صالحاً على الخريطة",
+            yield return new ValidationResult("Choose a valid location on the map / Ø§Ø®ØªØ± Ù…ÙˆÙ‚Ø¹Ø§Ù‹ ØµØ§Ù„Ø­Ø§Ù‹ Ø¹Ù„Ù‰ Ø§Ù„Ø®Ø±ÙŠØ·Ø©",
                 [nameof(Latitude), nameof(Longitude)]);
     }
 }

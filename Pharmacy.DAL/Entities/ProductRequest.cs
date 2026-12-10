@@ -22,7 +22,9 @@ public partial class ProductRequest
 
     public long? OrderId { get; set; }
 
+    public Guid? CustomerId { get; set; }
     public virtual Order? Order { get; set; }
+    public virtual ApplicationUser? Customer { get; set; }
 
     public virtual ICollection<ProductRequestImage> ProductRequestImages { get; set; } = new List<ProductRequestImage>();
     public virtual ApplicationUser? Reviewer { get; set; }

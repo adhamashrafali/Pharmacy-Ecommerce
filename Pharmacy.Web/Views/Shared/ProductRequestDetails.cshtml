@@ -1,0 +1,51 @@
+﻿@model Pharmacy.BLL.DTOs.StaffProductRequestDto
+@using Pharmacy.DAL.Enums
+@{
+    var request = Model.Request;
+    var area = (string?)ViewContext.RouteData.Values["area"] ?? "Admin";
+    ViewData["Title"] = Ui.T("طلب منتج", "Product request") + " #" + request.Id;
+}
+<section class="section-heading"><h1>@ViewData["Title"]</h1><a class="btn btn-outline-primary" asp-area="@area" asp-controller="ProductRequests" asp-action="Index">@Ui.T("العودة للقائمة", "Back to the queue")</a></section>
+
+<article class="panel section">
+    <span class="status-pill" data-status="@request.Status">@Ui.Status(request.Status)</span>
+    <h2>@Ui.T("وصف المنتج", "Product description")</h2>
+    <p>@request.Description</p>
+    <h2>@Ui.T("العميل", "Customer")</h2>
+    <p>@(Model.CustomerName ?? Ui.T("غير معروف", "Unknown"))@if (!string.IsNullOrWhiteSpace(Model.CustomerPhone)){
+        <text> · <bdi>@Model.CustomerPhone</bdi></text>
+    }
+    @if (!string.IsNullOrWhiteSpace(Model.CustomerEmail))
+    {
+        <text> · <bdi>@Model.CustomerEmail</bdi></text>
+    }
+</p>
+<p>@Ui.T("تاريخ الإرسال", "Submitted"): @request.CreatedAt.ToLocalTime().ToString("g")@if (request.OrderId.HasValue){
+    <text> · @Ui.T("طلب", "Order") #@request.OrderId</text>
+}
+</p>
+    @if (request.Images.Count > 0)
+{
+    <h2>@Ui.T("الصور", "Images")</h2>
+    @foreach (var image in request.Images)
+    {
+        <a class="btn btn-sm btn-outline-primary me-2" href="/OrderImages/Request?requestId=@request.Id&amp;imageId=@image.Id" target="_blank" rel="noopener">@Ui.T("عرض صورة", "View image")</a>
+    }
+}
+@if (request.ReviewedAt.HasValue)
+{
+    <h2>@Ui.T("المراجعة", "Review")</h2>
+    <p>@request.ReviewedAt.Value.ToLocalTime().ToString("g") — @request.ReviewNotes</p>
+}
+</article>
+@if (request.Status == ProductRequestStatus.Pending)
+{
+    <form method="post" asp-area="@area" asp-controller="ProductRequests" asp-action="Review" class="panel section">
+        <input type="hidden" name="requestId" value="@request.Id" />
+        <input type="hidden" name="returnTo" value="details" />
+        <label for="notes">@Ui.T("ملاحظات (مطلوبة عند الرفض)", "Notes (required when rejecting)")</label>
+        <textarea id="notes" name="notes" maxlength="1000" class="form-control" rows="3"></textarea>
+        <button name="decision" value="Approved" class="btn btn-primary mt-2">@Ui.T("اعتماد الطلب", "Approve request")</button>
+        <button name="decision" value="Rejected" class="btn btn-outline-danger mt-2">@Ui.T("رفض الطلب", "Reject request")</button>
+    </form>
+}

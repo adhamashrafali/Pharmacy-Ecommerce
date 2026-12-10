@@ -10,14 +10,11 @@ public sealed class OrderSubmissionVm : CheckoutVm
     [StringLength(1000)] public string? Description { get; set; }
     public List<IFormFile> Images { get; set; } = [];
 }
-// In-memory development previews only; real storage uses the DAL ObjectKey relationships.
+// Public image metadata. The image endpoints load the content separately.
 public sealed class UploadPreviewVm
 {
     public long Id { get; set; }
-    public string ObjectKey { get; set; } = "";
     public string Name { get; set; } = "";
-    public string ContentType { get; set; } = "";
-    public byte[] Bytes { get; set; } = [];
 }
 public sealed class ReviewLineVm
 {

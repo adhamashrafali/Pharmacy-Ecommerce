@@ -1,3 +1,5 @@
+@inject StorefrontNavigation Navigation
+@inject global::Pharmacy.BLL.Interfaces.ICartService CheckoutCart
 @{ var path = Context.Request.Path + Context.Request.QueryString; }
 <!DOCTYPE html>
 <html lang="@(Ui.Arabic ? "ar" : "en")" dir="@(Ui.Arabic ? "rtl" : "ltr")">
@@ -17,13 +19,13 @@
 <div class="header-actions">
 <form method="post" asp-area="" asp-controller="Store" asp-action="Language"><input type="hidden" name="language" value="@(Ui.Arabic ? "en" : "ar")" /><input type="hidden" name="returnUrl" value="@path" /><button class="plain language">◎ @(Ui.Arabic ? "EN" : "العربية")</button></form>
 <a href="/Account" aria-label="@Ui.T("حسابي","My account")">♙ <span>@Ui.T("حسابي","Account")</span></a>
-<a href="/Store/Wishlist" aria-label="@Ui.T("المفضلة","Wishlist")">♡<sup>@Pharmacy.State.Wishlist.Count</sup></a>
-<a href="/Store/Cart" aria-label="@Ui.T("السلة","Cart")">🛒<sup>@Pharmacy.Cart().Lines.Sum(x=>x.Quantity)</sup></a>
+<a href="/Store/Wishlist" aria-label="@Ui.T("المفضلة","Wishlist")">♡<sup>@((await Navigation.SavedProductsAsync(User, Context.RequestAborted)).Count)</sup></a>
+<a href="/Store/Cart" aria-label="@Ui.T("السلة","Cart")">🛒<sup>@(User.IsInRole("Customer") ? (await CheckoutCart.GetAsync(User.ToActor(), Context.RequestAborted)).Lines.Sum(x => x.Quantity) : 0)</sup></a>
 </div></div>
 <nav class="shell category-nav" aria-label="@Ui.T("القائمة الرئيسية","Main navigation")">
 <a class="@(Context.Request.Path == "/" ? "selected" : "")" href="/">@Ui.T("الرئيسية","Home")</a>
 <a href="/Store">@Ui.T("كل المنتجات","All products")</a><a href="/Checkout/Prescription">@Ui.T("رفع وصفة","Upload prescription")</a><a href="/Checkout/RequestProduct">@Ui.T("طلب منتج","Request product")</a>
-@foreach(var c in Pharmacy.Categories){<a href="/Store?category=@c.Id">@Ui.T(c.NameAr,c.NameEn)</a>}
+@foreach(var c in await Navigation.CategoriesAsync(Context.RequestAborted)){<a href="/Store?category=@c.Id">@Ui.T(c.NameAr,c.NameEn)</a>}
 </nav></header>
 <div class="demo-strip shell">@if(User.Identity?.IsAuthenticated==true){<span>@User.Identity.Name</span>@if(!User.IsInRole("Customer")){<a href="/@(User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value)/Dashboard">@Ui.T("مساحة العمل","Workspace")</a>}<a href="/Auth/ChangePassword">@Ui.T("كلمة المرور","Password")</a><a href="/Auth/PhoneVerification">@Ui.T("تأكيد الهاتف","Verify phone")</a><form method="post" asp-area="" asp-controller="Auth" asp-action="Logout"><button class="plain">@Ui.T("تسجيل الخروج","Logout")</button></form>}else{<a href="/Auth/Login">@Ui.T("تسجيل الدخول","Sign in")</a><a href="/Auth/Register">@Ui.T("إنشاء حساب عميل","Create customer account")</a>}</div>
 <main id="main" class="shell main-content">

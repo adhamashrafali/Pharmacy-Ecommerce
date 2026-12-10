@@ -13,34 +13,44 @@ namespace Pharmacy.Web.Areas.Admin.Controllers;
 
 [Area("Admin"), Authorize(Roles = AppRoles.Admin), AutoValidateAntiforgeryToken]
 public sealed class DashboardController(
-    IPharmacyUiService service,
     UiText ui,
     IDriverDirectory drivers,
-    DevelopmentOrderWorkflows workflow,
+    IOrderService orders,
+    IOrderReviewService reviews,
     ICatalogService catalog,
-    IReferenceDataService referenceData, DevelopmentAccounts? demoAccounts = null) : Pharmacy.Web.Controllers.OrderEditorControllerBase(service, workflow)
+    IReferenceDataService referenceData, ICouponService coupons, IDashboardService dashboard, IReportService reports)
+    : Pharmacy.Web.Controllers.OrderEditorControllerBase(orders, reviews, drivers)
 {
-    public async Task<IActionResult> Index(CancellationToken cancellationToken) => View(new DashboardVm(AppRoles.Admin, UiService.State.Orders.ToList(), UiService.State.Products, UiService.State.Requests) { Drivers = (await drivers.ActiveDriversAsync(User, cancellationToken)).ToList() });
-
-    public IActionResult Order(long id)
+    public async Task<IActionResult> Index(CancellationToken cancellationToken, OrderStatus? status = null, string? search = null, int page = 1)
     {
-        var order = UiService.State.Orders.FirstOrDefault(o => o.Id == id);
-        if (order == null) return NotFound();
-        ViewData["StaffRole"] = AppRoles.Admin; ViewData["DriverDelivery"] = false;
-        return View("~/Views/Account/Order.cshtml", order);
+        if (!ModelState.IsValid) return BadRequest();
+        try
+        {
+            var rows = await ListOrdersAsync(status, search, page, cancellationToken);
+            var overview = await dashboard.GetAsync(User.ToActor(), cancellationToken);
+            var references = await referenceData.GetAsync(User.ToActor(), includeInactive: true, cancellationToken);
+            ViewBag.DashboardCategories = references.Categories;
+            return View(new DashboardVm(AppRoles.Admin, rows, overview));
+        }
+        catch (BusinessException ex) { return OrderViews.Error(this, ex); }
     }
 
-    public async Task<IActionResult> Products(CancellationToken cancellationToken)
+    public Task<IActionResult> Order(long id, CancellationToken cancellationToken) =>
+        ShowOrderAsync(id, AppRoles.Admin, cancellationToken);
+
+    public async Task<IActionResult> Products(CancellationToken cancellationToken, int page = 1)
     {
-        if (demoAccounts is not null) return DemoProducts();
+        if (!ModelState.IsValid || page < 1) return BadRequest();
 
         try
         {
             var actor = CurrentActor();
-            var page = await catalog.SearchAsync(actor, new ProductFilterDto(IncludeInactive: true, Sort: "featured", Page: 1, PageSize: 500), cancellationToken);
+            var result = await catalog.SearchAsync(actor, new ProductFilterDto(IncludeInactive: true, Sort: "featured", Page: page, PageSize: 30), cancellationToken);
+            ViewBag.Page = result.Page;
+            ViewBag.HasNext = (long)result.Page * result.PageSize < result.Total;
             var brands = (await referenceData.GetAsync(actor, includeInactive: true, cancellationToken)).Brands;
             ViewBag.BrandNames = brands.ToDictionary(b => b.Id, b => b.Name);
-            return View(page.Items.Select(MapProduct).ToList());
+            return View(result.Items.Select(MapProduct).ToList());
         }
         catch (BusinessException ex)
         {
@@ -51,7 +61,6 @@ public sealed class DashboardController(
 
     public async Task<IActionResult> Product(long? id, CancellationToken cancellationToken)
     {
-        if (demoAccounts is not null) { PopulateDemoReferenceLists(); return DemoProduct(id); }
 
         try
         {
@@ -74,7 +83,6 @@ public sealed class DashboardController(
     [HttpPost, RequestSizeLimit(6_000_000)]
     public async Task<IActionResult> Product(ProductVm model, CancellationToken cancellationToken)
     {
-        if (demoAccounts is not null) { PopulateDemoReferenceLists(); return await SaveDemoProductAsync(model); }
 
         model.CategoryIds = model.CategoryIds?.Distinct().ToList() ?? [];
         if (!ModelState.IsValid)
@@ -121,7 +129,6 @@ public sealed class DashboardController(
 
     public async Task<IActionResult> Manage(string section = "Categories", CancellationToken cancellationToken = default)
     {
-        if (demoAccounts is not null) { PopulateDemoReferenceLists(); return DemoManage(section); }
 
         if (section is not ("Categories" or "Brands" or "DeliveryZones" or "Coupons")) return NotFound();
         if (section is "Categories" or "Brands" or "DeliveryZones")
@@ -131,13 +138,35 @@ public sealed class DashboardController(
             ViewBag.Categories = data.Categories.Select(c => new CategoryVm { Id = c.Id, NameAr = c.NameAr, NameEn = c.NameEn, IsActive = c.IsActive }).OrderBy(c => c.Id).ToList();
             ViewBag.Zones = data.Zones.Select(z => new ZoneVm { Id = z.Id, NameAr = z.NameAr, NameEn = z.NameEn, Value = z.Fee, IsActive = z.IsActive }).OrderBy(z => z.Id).ToList();
         }
-        return View(new ManagementVm(section));
+        else
+        {
+            var rows = await coupons.SearchAsync(User.ToActor(), new CouponFilterDto(PageSize: 100), cancellationToken);
+            var all = rows.Items.ToList();
+            for (var page = 2; all.Count < rows.Total; page++)
+            {
+                var next = await coupons.SearchAsync(User.ToActor(), new CouponFilterDto(Page: page, PageSize: 100), cancellationToken);
+                if (next.Items.Count == 0) break;
+                all.AddRange(next.Items);
+            }
+
+            return View("Manage", new ManagementVm(section)
+            {
+                Coupons = all.Select(c => new CouponVm
+                {
+                    Id = c.Id, Code = c.Code, Description = c.Description, DiscountType = c.DiscountType,
+                    Value = c.DiscountValue, StartsAt = c.StartsAt, EndsAt = c.EndsAt,
+                    MinimumSubtotal = c.MinimumSubtotal, MaximumDiscount = c.MaximumDiscount,
+                    GlobalLimit = c.GlobalLimit, LimitPerCustomer = c.LimitPerCustomer, IsActive = c.IsActive
+                }).ToList(),
+                CouponUsages = await coupons.UsagesAsync(User.ToActor(), cancellationToken: cancellationToken)
+            });
+        }
+        return View("Manage", new ManagementVm(section));
     }
 
     [HttpPost]
     public async Task<IActionResult> SaveBrand(BrandVm model, CancellationToken cancellationToken)
     {
-        if (demoAccounts is not null) { PopulateDemoReferenceLists(); return DemoSaveBrand(model); }
 
         if (!ModelState.IsValid) return await ManageInvalid("Brands", cancellationToken);
         try
@@ -159,7 +188,6 @@ public sealed class DashboardController(
     [HttpPost]
     public async Task<IActionResult> SaveCategory(CategoryVm model, CancellationToken cancellationToken)
     {
-        if (demoAccounts is not null) { PopulateDemoReferenceLists(); return DemoSaveCategory(model); }
 
         if (!ModelState.IsValid) return await ManageInvalid("Categories", cancellationToken);
         try
@@ -181,7 +209,6 @@ public sealed class DashboardController(
     [HttpPost]
     public async Task<IActionResult> SaveZone(ZoneVm model, CancellationToken cancellationToken)
     {
-        if (demoAccounts is not null) { PopulateDemoReferenceLists(); return DemoSaveZone(model); }
 
         if (!ModelState.IsValid) return await ManageInvalid("DeliveryZones", cancellationToken);
         try
@@ -201,28 +228,52 @@ public sealed class DashboardController(
     }
 
     [HttpPost]
-    public IActionResult SaveCoupon(CouponVm model)
+    public async Task<IActionResult> SaveCoupon(CouponVm model, CancellationToken cancellationToken)
     {
-        model.Code = (model.Code ?? "").Trim();
-        var rows = UiService.State.Coupons;
-        if (rows.Any(r => r.Id != model.Id && r.Code.Equals(model.Code, StringComparison.OrdinalIgnoreCase))) ModelState.AddModelError("Code", "Coupon code already exists / كود الخصم موجود بالفعل");
-        if (model.DiscountType == DiscountType.Percent && model.Value > 100) ModelState.AddModelError("Value", "Percentage cannot exceed 100 / النسبة لا تتجاوز 100");
-        if (model.StartsAt > model.EndsAt) ModelState.AddModelError("EndsAt", "End must follow start / يجب أن يكون تاريخ النهاية بعد البداية");
-        if (!ModelState.IsValid) return View("Manage", new ManagementVm("Coupons"));
-        if (model.Id != 0 && !rows.Any(r => r.Id == model.Id)) return NotFound();
-        if (model.Id == 0) model.Id = rows.Select(r => r.Id).DefaultIfEmpty().Max() + 1;
-        rows.RemoveAll(r => r.Id == model.Id); rows.Add(model); UiService.Save(); return RedirectToAction(nameof(Manage), new { section = "Coupons" });
+        if (!ModelState.IsValid) return await Manage("Coupons", cancellationToken);
+        var input = new CouponInputDto(model.Code, model.Description, model.DiscountType, model.Value,
+            model.StartsAt, model.EndsAt, model.MinimumSubtotal, model.MaximumDiscount,
+            model.GlobalLimit, model.LimitPerCustomer, model.IsActive);
+        try
+        {
+            if (model.Id == 0) await coupons.CreateAsync(User.ToActor(), input, cancellationToken);
+            else await coupons.UpdateAsync(User.ToActor(), model.Id, input, cancellationToken);
+        }
+        catch (BusinessException ex) when (ex.Error is BusinessError.Validation or BusinessError.RuleViolation)
+        {
+            ModelState.AddModelError(ex.Field ?? "", ui.T(ex.MessageAr, ex.Message));
+            return await Manage("Coupons", cancellationToken);
+        }
+        catch (BusinessException ex) { return OrderViews.Error(this, ex); }
+        TempData["Message"] = ui.T("تم حفظ الكوبون", "Coupon saved");
+        return RedirectToAction(nameof(Manage), new { section = "Coupons" });
     }
 
     [HttpPost]
-    public IActionResult Cancel(CancelOrderVm model)
+    public async Task<IActionResult> Cancel(CancelOrderVm model, CancellationToken cancellationToken)
     {
-        var order = UiService.State.Orders.FirstOrDefault(o => o.Id == model.Id); if (order == null) return NotFound();
-        lock (order)
+        if (!ModelState.IsValid) return BadRequest();
+        try { await Orders.CancelAsync(User.ToActor(), model.Id, model.Reason, cancellationToken); }
+        catch (BusinessException ex) { return OrderViews.Error(this, ex); }
+        TempData["Message"] = ui.T("تم إلغاء الطلب", "Order cancelled");
+        return RedirectToAction(nameof(Order), new { id = model.Id });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Reports(DateTime? from, DateTime? to, OrderType? type,
+        Guid? driverId, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid) return BadRequest();
+        var end = to?.Date;
+        if (end == DateTime.MaxValue.Date) return BadRequest();
+        var filter = new ReportFilterDto(from?.Date, end?.AddDays(1).AddMilliseconds(-1), type, driverId);
+        try
         {
-            if (!ModelState.IsValid || string.IsNullOrWhiteSpace(model.Reason) || order.Status is OrderStatus.Delivered or OrderStatus.Cancelled or OrderStatus.Returned) return BadRequest();
-            Workflow.Cancel(order, model.Reason); return RedirectToAction(nameof(Order), new { id = order.Id });
+            var sales = await reports.SalesAsync(User.ToActor(), filter, cancellationToken);
+            var delivery = await reports.DeliveryAsync(User.ToActor(), filter, cancellationToken);
+            return View(new ReportsVm(sales, delivery, from, to, type, driverId));
         }
+        catch (BusinessException ex) { return OrderViews.Error(this, ex); }
     }
 
     private async Task PopulateReferenceListsAsync(CancellationToken cancellationToken)
@@ -262,7 +313,7 @@ public sealed class DashboardController(
         MaxOrderQuantity = dto.MaxOrderQuantity,
         IsActive = dto.IsActive,
         IsAvailable = dto.IsAvailable,
-        Image = dto.Image == null ? null : new UploadPreviewVm { Id = dto.Image.Id, Name = dto.Image.DisplayName, ContentType = "image/*" }
+        Image = dto.Image == null ? null : new UploadPreviewVm { Id = dto.Image.Id, Name = dto.Image.DisplayName }
     };
 
     private static async Task<UploadDto?> ToUploadDtoAsync(IFormFile file, CancellationToken cancellationToken)
@@ -285,62 +336,4 @@ public sealed class DashboardController(
         return null;
     }
 
-    private void PopulateDemoReferenceLists()
-    {
-        ViewBag.Brands = UiService.State.Brands;
-        ViewBag.Categories = UiService.State.Categories;
-        ViewBag.Zones = UiService.State.Zones;
-    }
-
-    private IActionResult DemoProducts()
-    {
-        ViewBag.BrandNames = UiService.State.Brands.ToDictionary(b => b.Id, b => b.Name);
-        return View("Products", UiService.State.Products);
-    }
-    private IActionResult DemoProduct(long? id) { var p = UiService.State.Products.FirstOrDefault(p => p.Id == id); return id.HasValue && p == null ? NotFound() : View("Product", p ?? new ProductVm()); }
-    private async Task<IActionResult> SaveDemoProductAsync(ProductVm model)
-    {
-        var existing = UiService.State.Products.FirstOrDefault(p => p.Id == model.Id);
-        if (model.Id != 0 && existing == null) return NotFound();
-        model.CategoryIds = model.CategoryIds.Distinct().ToList();
-        if (model.CategoryIds.Any(id => !UiService.State.Categories.Any(c => c.Id == id))) ModelState.AddModelError("CategoryIds", ui.T("اختر أقساماً صالحة", "Select valid categories"));
-        if (model.BrandId.HasValue && !UiService.State.Brands.Any(b => b.Id == model.BrandId)) ModelState.AddModelError("BrandId", ui.T("اختر علامة تجارية صالحة", "Select a valid brand"));
-        model.Image = existing?.Image;
-        UploadPreviewVm? image = null;
-        if (model.ImageUpload != null)
-        { image = await DevelopmentUiImages.Read(model.ImageUpload); if (image == null) ModelState.AddModelError("ImageUpload", "Use a valid PNG/JPEG up to 5 MB / استخدم صورة صالحة حتى 5 ميجابايت"); }
-        if (!ModelState.IsValid) return View("Product", model);
-        if (existing != null) { model.Color = existing.Color; model.Pack = existing.Pack; }
-        else model.Id = UiService.State.Products.Select(p => p.Id).DefaultIfEmpty().Max() + 1;
-        if (model.RemoveImage) model.Image = null;
-        if (image != null) { DevelopmentUiImages.Assign(image, "products"); model.Image = image; }
-        model.ImageUpload = null; model.RemoveImage = false;
-        UiService.State.Products.RemoveAll(p => p.Id == model.Id); UiService.State.Products.Add(model); UiService.Save(); return RedirectToAction(nameof(Products));
-    }
-    private IActionResult DemoManage(string section = "Categories") => section is "Categories" or "Brands" or "DeliveryZones" or "Coupons" ? View("Manage", new ManagementVm(section)) : NotFound();
-    private IActionResult DemoSaveBrand(BrandVm model)
-    {
-        model.Name = (model.Name ?? "").Trim();
-        if (UiService.State.Brands.Any(b => b.Id != model.Id && b.Name.Equals(model.Name, StringComparison.OrdinalIgnoreCase))) ModelState.AddModelError("Name", "Brand name already exists / الاسم مستخدم");
-        if (!ModelState.IsValid) return DemoManage("Brands");
-        var rows = UiService.State.Brands; if (model.Id != 0 && !rows.Any(r => r.Id == model.Id)) return NotFound();
-        if (model.Id == 0) model.Id = rows.Select(r => r.Id).DefaultIfEmpty().Max() + 1;
-        rows.RemoveAll(r => r.Id == model.Id); rows.Add(model); UiService.Save(); return RedirectToAction(nameof(Manage), new { section = "Brands" });
-    }
-    private IActionResult DemoSaveCategory(CategoryVm model)
-    {
-        if (!ModelState.IsValid) return DemoManage("Categories");
-        var rows = UiService.State.Categories; var previous = rows.FirstOrDefault(r => r.Id == model.Id);
-        if (model.Id != 0 && previous == null) return NotFound();
-        if (model.Id == 0) model.Id = rows.Select(r => r.Id).DefaultIfEmpty().Max() + 1;
-        model.Symbol = previous?.Symbol ?? "✚"; rows.RemoveAll(r => r.Id == model.Id); rows.Add(model); UiService.Save(); return RedirectToAction(nameof(Manage), new { section = "Categories" });
-    }
-    private IActionResult DemoSaveZone(ZoneVm model)
-    {
-        if (UiService.State.Zones.Any(z => z.Id != model.Id && (z.NameAr == model.NameAr || z.NameEn == model.NameEn))) ModelState.AddModelError("NameEn", "Zone name already exists / الاسم مستخدم");
-        if (!ModelState.IsValid) return DemoManage("DeliveryZones");
-        var rows = UiService.State.Zones; if (model.Id != 0 && !rows.Any(r => r.Id == model.Id)) return NotFound();
-        if (model.Id == 0) model.Id = rows.Select(r => r.Id).DefaultIfEmpty().Max() + 1;
-        rows.RemoveAll(r => r.Id == model.Id); rows.Add(model); UiService.Save(); return RedirectToAction(nameof(Manage), new { section = "DeliveryZones" });
-    }
 }

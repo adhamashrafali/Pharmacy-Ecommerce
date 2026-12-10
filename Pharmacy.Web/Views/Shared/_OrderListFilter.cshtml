@@ -1,0 +1,35 @@
+@model OrderListFilter
+@{
+    var action = ViewContext.RouteData.Values["action"]?.ToString();
+    var area = ViewContext.RouteData.Values["area"]?.ToString();
+    var searchEnabled = area is "Admin" or "Pharmacist";
+}
+<form method="get" action="@Url.Action(action)" class="panel section">
+    @if (searchEnabled)
+    {
+        <label for="order-search">@Ui.T("بحث عن طلب", "Search orders")</label>
+        <input type="search" id="order-search" name="search" value="@Model.Search" maxlength="200" class="form-control" />
+    }
+    <label for="order-status">@Ui.T("حالة الطلب", "Order status")</label>
+    <select id="order-status" name="status" class="form-select">
+        <option value="">@Ui.T("كل الحالات", "All statuses")</option>
+        @foreach (var status in Enum.GetValues<OrderStatus>())
+        {
+            <option value="@status" selected="@(Model.Status == status)">@Ui.Status(status)</option>
+        }
+    </select>
+    <button class="btn btn-primary mt-2">@Ui.T("تصفية", "Filter")</button>
+</form>
+@if (Model.Page > 1 || (long)Model.Page * Model.PageSize < Model.Total)
+{
+    <nav class="pagination-row" aria-label="@Ui.T("صفحات الطلبات", "Order pages")">
+        @if (Model.Page > 1)
+        {
+            <a href="@Url.Action(action, new { page = Model.Page - 1, Model.Status, Model.Search })">@Ui.T("السابق", "Previous")</a>
+        }
+        @if ((long)Model.Page * Model.PageSize < Model.Total)
+        {
+            <a href="@Url.Action(action, new { page = Model.Page + 1, Model.Status, Model.Search })">@Ui.T("التالي", "Next")</a>
+        }
+    </nav>
+}

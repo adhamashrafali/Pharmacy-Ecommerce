@@ -114,7 +114,13 @@ public sealed class DashboardService : IDashboardService
             OrderCount: orderCount,
             PendingCount: pendingCount,
             DeliveredCount: deliveredCount,
-            CompletedSales: completedSales);
+            CompletedSales: completedSales)
+        {
+            ProductCount = await _db.Products.CountAsync(cancellationToken),
+            ProductsByCategory = await _db.Categories.AsNoTracking()
+                .Select(c => new { c.Id, Count = c.Products.Count })
+                .ToDictionaryAsync(c => c.Id, c => c.Count, cancellationToken)
+        };
     }
 
     public async Task<AccountOverviewDto> AccountAsync(ActorDto actor, CancellationToken cancellationToken = default)

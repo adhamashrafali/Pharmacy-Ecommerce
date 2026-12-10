@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -21,19 +20,7 @@ namespace Pharmacy.Web
         {
             var builder = WebApplication.CreateBuilder(args);
 
-            // Real ASP.NET Core Identity is used in every environment. The in-memory development accounts (no database) are an
-            // explicit opt-in for Development only: Identity:UseDevelopmentAccounts=true.
-            var useDevelopmentAccounts = builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("Identity:UseDevelopmentAccounts");
-
-            // Add services to the container.
             builder.Services.AddControllersWithViews(options => options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
-            if (builder.Environment.IsDevelopment())
-            {
-                builder.Services.AddSingleton<DevelopmentUiStore>();
-                builder.Services.AddScoped<DevelopmentOrderWorkflows>();
-                if (useDevelopmentAccounts) builder.Services.AddSingleton<DevelopmentAccounts>();
-            }
-
             builder.Services.AddDbContext<PharmacyDbContext>(options =>
                 options.UseSqlServer(builder.Configuration.GetConnectionString("Pharmacy")));
 
@@ -66,35 +53,12 @@ namespace Pharmacy.Web
                 // Runs on every request: a disabled account, changed role or rotated security stamp ends the session immediately.
                 options.Events.OnValidatePrincipal = async context =>
                 {
-                    if (useDevelopmentAccounts) return;
                     var identity = context.HttpContext.RequestServices.GetRequiredService<Pharmacy.BLL.Interfaces.IAuthenticationService>();
                     if (!await identity.ValidateSessionAsync(context.Principal!, context.HttpContext.RequestAborted))
                     {
                         context.RejectPrincipal();
                         await context.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
                     }
-                };
-            });
-
-            builder.Services.AddAuthentication(options =>
-            {
-                var scheme = useDevelopmentAccounts ? CookieAuthenticationDefaults.AuthenticationScheme : IdentityConstants.ApplicationScheme;
-                options.DefaultAuthenticateScheme = scheme;
-                options.DefaultChallengeScheme = scheme;
-                options.DefaultSignInScheme = scheme;
-            }).AddCookie(CookieAuthenticationDefaults.AuthenticationScheme, options =>
-            {
-                options.Cookie.Name = ".PharmaCare.DevelopmentAuth";
-                options.Cookie.HttpOnly = true;
-                options.Cookie.SameSite = SameSiteMode.Lax;
-                options.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
-                options.LoginPath = "/Auth/Login"; options.AccessDeniedPath = "/Auth/AccessDenied";
-                options.ExpireTimeSpan = TimeSpan.FromHours(1);
-                options.Events.OnValidatePrincipal = async context =>
-                {
-                    var accounts = context.HttpContext.RequestServices.GetService<DevelopmentAccounts>();
-                    if (accounts == null || !accounts.Valid(context.Principal!))
-                    { context.RejectPrincipal(); await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme); }
                 };
             });
 
@@ -113,32 +77,21 @@ namespace Pharmacy.Web
             builder.Services.AddDistributedMemoryCache();
             builder.Services.AddMemoryCache();
             builder.Services.AddHttpClient(nameof(ConfiguredIdentityDelivery));
-            if (builder.Environment.IsDevelopment())
-            {
-                // Nothing is sent in Development; codes and reset links go to the log and the Auth pages.
-                builder.Services.AddSingleton<DevelopmentIdentityDelivery>();
-                builder.Services.AddSingleton<IIdentityDelivery>(sp => sp.GetRequiredService<DevelopmentIdentityDelivery>());
-            }
-            else builder.Services.AddSingleton<IIdentityDelivery, ConfiguredIdentityDelivery>();
+            builder.Services.AddSingleton<IIdentityDelivery, ConfiguredIdentityDelivery>();
             builder.Services.AddSingleton<IPrivateImageStorage, PhysicalPrivateImageStorage>();
             builder.Services.AddSingleton<IFileStorage, LocalFileStorage>();
             builder.Services.AddScoped<IDriverDirectory, DriverDirectory>();
+            builder.Services.AddScoped<StorefrontNavigation>();
             builder.Services.AddPharmacyBusinessServices();
-            builder.Services.AddSession(options => { options.Cookie.Name = ".PharmaCare.Demo"; options.Cookie.IsEssential = true; options.IdleTimeout = TimeSpan.FromHours(4); });
+            builder.Services.AddSession(options => { options.Cookie.Name = ".PharmaCare.Session"; options.Cookie.IsEssential = true; options.IdleTimeout = TimeSpan.FromHours(4); });
             builder.Services.AddScoped<Pharmacy.Web.Models.UiText>();
-            builder.Services.AddScoped<Pharmacy.Web.Services.IPharmacyUiService, Pharmacy.Web.Services.MockPharmacy>();
 
             var app = builder.Build();
 
-            // Database + Identity bootstrap. Skipped only for the database-free development accounts.
-            if (!useDevelopmentAccounts)
+            await using (var scope = app.Services.CreateAsyncScope())
             {
-                await using var scope = app.Services.CreateAsyncScope();
-                if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
-                    await scope.ServiceProvider.GetRequiredService<PharmacyDbContext>().Database.MigrateAsync();
-
                 var seed = scope.ServiceProvider.GetRequiredService<IOptions<SeedOptions>>().Value;
-                if (!app.Environment.IsDevelopment()) seed.DemoAccounts = false;     // demo accounts can never exist outside Development
+                if (!app.Environment.IsDevelopment()) seed.DemoAccounts = false;
                 await IdentitySeeder.SeedAsync(scope.ServiceProvider, seed);
             }
 

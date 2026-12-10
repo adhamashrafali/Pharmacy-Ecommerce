@@ -1,3 +1,6 @@
+using Pharmacy.BLL.DTOs;
+using Pharmacy.BLL.Exceptions;
+using Pharmacy.BLL.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Pharmacy.DAL.Entities;
@@ -9,120 +12,72 @@ using System.Security.Claims;
 namespace Pharmacy.Web.Controllers;
 
 [Authorize(Roles = AppRoles.Customer), AutoValidateAntiforgeryToken]
-public sealed class CheckoutController(IPharmacyUiService service, DevelopmentOrderWorkflows workflow, UiText ui, DevelopmentAccounts? demoAccounts = null) : Controller
+public sealed class CheckoutController(UiText ui, IOrderService orders, ICartService cart, IAddressService addresses, IReferenceDataService referenceData) : Controller
 {
-    private Guid CustomerId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-    private string KeyName(OrderType type) => "checkout-" + type;
-    private void Populate(OrderSubmissionVm model, OrderType type)
+    [HttpGet] public Task<IActionResult> Index(CancellationToken cancellationToken) => Start(OrderType.Normal, cancellationToken);
+    [HttpGet] public Task<IActionResult> Prescription(CancellationToken cancellationToken) => Start(OrderType.Prescription, cancellationToken);
+    [HttpGet] public IActionResult RequestProduct() => RedirectToAction("Request", "Account");
+    [HttpPost, RequestSizeLimit(30_000_000), Pharmacy.Web.Filters.RequireVerifiedPhone] public Task<IActionResult> Index(OrderSubmissionVm model, CancellationToken cancellationToken) => Submit(model, OrderType.Normal, cancellationToken);
+    [HttpPost, RequestSizeLimit(30_000_000), Pharmacy.Web.Filters.RequireVerifiedPhone] public Task<IActionResult> Prescription(OrderSubmissionVm model, CancellationToken cancellationToken) => Submit(model, OrderType.Prescription, cancellationToken);
+    [HttpPost, RequestSizeLimit(30_000_000), Pharmacy.Web.Filters.RequireVerifiedPhone] public IActionResult RequestProduct(OrderSubmissionVm model) => RedirectToAction("Request", "Account");
+    private async Task<IActionResult> Start(OrderType type, CancellationToken ct)
     {
-        model.OrderType = type; model.Cart = service.Cart(); model.Addresses = service.State.Addresses.Where(a => a.CustomerId == CustomerId).ToList();
+        var model = new OrderSubmissionVm { Key = Guid.NewGuid().ToString() };
+        try { await PopulateRealAsync(model, type, ct); }
+        catch (BusinessException ex) { return OrderViews.Error(this, ex); }
+        if (type == OrderType.Normal && model.Cart.Lines.Count == 0) return RedirectToAction("Cart", "Store");
+        model.AddressId = model.Addresses.FirstOrDefault()?.Id ?? 0;
+        return View("Index", model);
     }
-    private IActionResult Start(OrderType type)
+
+    private async Task PopulateRealAsync(OrderSubmissionVm model, OrderType type, CancellationToken ct)
     {
-        if (type == OrderType.Normal && service.Cart().Lines.Count == 0) return RedirectToAction("Cart", "Store");
-        var model = new OrderSubmissionVm { Key = Guid.NewGuid().ToString() }; Populate(model, type);
-        model.AddressId = model.Addresses.FirstOrDefault(a => a.IsDefault)?.Id ?? model.Addresses.FirstOrDefault()?.Id ?? 0;
-        HttpContext.Session.SetString(KeyName(type), model.Key); return View("Index", model);
-    }
-    [HttpGet] public IActionResult Index() => Start(OrderType.Normal);
-    [HttpGet] public IActionResult Prescription() => Start(OrderType.Prescription);
-    // Manual product requests are real (database-backed) unless the database-free development accounts are enabled.
-    [HttpGet] public IActionResult RequestProduct() => demoAccounts is null ? RedirectToAction("Request", "Account") : Start(OrderType.Manual);
-    [HttpPost, RequestSizeLimit(30_000_000), Pharmacy.Web.Filters.RequireVerifiedPhone] public Task<IActionResult> Index(OrderSubmissionVm model) => Submit(model, OrderType.Normal);
-    [HttpPost, RequestSizeLimit(30_000_000), Pharmacy.Web.Filters.RequireVerifiedPhone] public Task<IActionResult> Prescription(OrderSubmissionVm model) => Submit(model, OrderType.Prescription);
-    [HttpPost, RequestSizeLimit(30_000_000), Pharmacy.Web.Filters.RequireVerifiedPhone] public Task<IActionResult> RequestProduct(OrderSubmissionVm model) => demoAccounts is null ? Task.FromResult<IActionResult>(RedirectToAction("Request", "Account")) : Submit(model, OrderType.Manual);
-    private async Task<IActionResult> Submit(OrderSubmissionVm model, OrderType type)
-    {
-        Populate(model, type);
-        if (string.IsNullOrWhiteSpace(model.Key) || model.Key != HttpContext.Session.GetString(KeyName(type))) return BadRequest();
-        var address = model.Addresses.FirstOrDefault(a => a.Id == model.AddressId);
-        if (address == null) ModelState.AddModelError("AddressId", ui.T("اختر عنواناً محفوظاً", "Select a saved address"));
-        else if (address.Latitude is not (>= -90 and <= 90) || address.Longitude is not (>= -180 and <= 180)) ModelState.AddModelError("AddressId", ui.T("حدد موقع العنوان على الخريطة", "Select the address location on the map"));
-        else if (!service.State.Zones.Any(z => z.Id == address.ZoneId && z.IsActive)) ModelState.AddModelError("AddressId", ui.T("منطقة التوصيل غير متاحة", "Delivery zone unavailable"));
-        if (!Enum.IsDefined(model.UnavailablePolicy)) ModelState.AddModelError("UnavailablePolicy", "Invalid policy");
-        if (type == OrderType.Normal && (model.Cart.Lines.Count == 0 || model.Cart.Lines.Any(l => !l.Product.IsActive || !l.Product.IsAvailable || l.Quantity > l.Product.MaxOrderQuantity)))
-            ModelState.AddModelError("", ui.T("راجع المنتجات المتوفرة والكميات في السلة", "Check available products and quantities in your cart"));
-        if (type == OrderType.Normal && model.Images.Count > 0) ModelState.AddModelError("Images", ui.T("استخدم صفحة رفع الوصفة", "Use the dedicated prescription page"));
-        if (type == OrderType.Prescription && model.Images.Count == 0) ModelState.AddModelError("Images", ui.T("أرفق صورة وصفة واحدة على الأقل", "Attach at least one prescription image"));
-        if (type == OrderType.Manual && string.IsNullOrWhiteSpace(model.Description) && model.Images.Count == 0) ModelState.AddModelError("Description", ui.T("أدخل وصفاً أو أرفق صورة للمنتج", "Enter a description or attach a product image"));
-        if (!string.IsNullOrWhiteSpace(model.Coupon) && workflow.CouponError(workflow.Coupon(model.Coupon), CustomerId, type == OrderType.Normal ? model.Cart.Total : null) is string error) ModelState.AddModelError("Coupon", error);
-        var images = new List<UploadPreviewVm>();
-        if (model.Images.Count > 5) ModelState.AddModelError("Images", ui.T("الحد الأقصى خمس صور", "Maximum five images"));
-        else foreach (var image in model.Images)
+        model.OrderType = type;
+        var actor = User.ToActor();
+        model.Addresses = (await addresses.ListAsync(actor, ct)).Select(OrderViews.Address).ToList();
+        ViewData["DeliveryZones"] = (await referenceData.GetAsync(actor, cancellationToken: ct)).Zones.Select(OrderViews.Zone).ToList();
+        if (type == OrderType.Normal)
         {
-            if (image.Length == 0 || image.Length > 5 * 1024 * 1024 || !new[] { "image/png", "image/jpeg" }.Contains(image.ContentType)) { ModelState.AddModelError("Images", ui.T("استخدم صور PNG أو JPEG حتى 5 ميجابايت", "Use PNG or JPEG images up to 5 MB")); continue; }
-            using var buffer = new MemoryStream(); await image.CopyToAsync(buffer); var bytes = buffer.ToArray();
-            var valid = image.ContentType == "image/png" ? bytes.AsSpan().StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }) : bytes.AsSpan().StartsWith(new byte[] { 255, 216, 255 });
-            if (!valid) { ModelState.AddModelError("Images", ui.T("ملف الصورة غير صالح", "Invalid image file")); continue; }
-            images.Add(new UploadPreviewVm { Name = Path.GetFileName(image.FileName), ContentType = image.ContentType, Bytes = bytes });
+            var current = await cart.GetAsync(actor, ct);
+            model.Cart = new CartVm { Lines = current.Lines.Select(l => new CartLineVm(OrderViews.Product(l.Product), l.Quantity)).ToList() };
+        }
+    }
+
+    private async Task<IActionResult> Submit(OrderSubmissionVm model, OrderType type, CancellationToken ct)
+    {
+        if (!Guid.TryParse(model.Key, out var key) || key == Guid.Empty) return BadRequest();
+        try { await PopulateRealAsync(model, type, ct); }
+        catch (BusinessException ex) { return OrderViews.Error(this, ex); }
+        if (model.Images.Count > 5) ModelState.AddModelError("Images", ui.T("الحد الأقصى خمس صور", "Attach at most five images."));
+        var uploads = new List<UploadDto>();
+        if (ModelState.IsValid)
+        {
+            foreach (var file in model.Images)
+            {
+                if (file.Length is <= 0 or > 5 * 1024 * 1024)
+                {
+                    ModelState.AddModelError("Images", ui.T("الحد الأقصى 5 ميجابايت لكل صورة", "Each image must be at most 5 MB."));
+                    break;
+                }
+                await using var stream = new MemoryStream();
+                await file.CopyToAsync(stream, ct);
+                uploads.Add(new UploadDto(file.FileName, file.ContentType, stream.ToArray()));
+            }
         }
         if (!ModelState.IsValid) return View("Index", model);
-        var order = workflow.Submit(model, CustomerId, type, images); HttpContext.Session.Remove(KeyName(type));
-        TempData["Message"] = ui.T("تم إرسال الطلب لمراجعة الصيدلي", "Order submitted for pharmacist review");
-        return RedirectToAction("Order", "Account", new { id = order.Id });
+        try
+        {
+            var order = await orders.SubmitAsync(User.ToActor(), new SubmitOrderDto(key, type, model.AddressId,
+                model.ShippingName, model.ShippingPhone, model.UnavailablePolicy, model.Coupon, model.Description, uploads), ct);
+            TempData["Message"] = ui.T("تم إرسال الطلب لمراجعة الصيدلي", "Order submitted for pharmacist review");
+            return RedirectToAction("Order", "Account", new { id = order.Id });
+        }
+        catch (BusinessException ex) when (ex.Error is not BusinessError.Forbidden)
+        {
+            ModelState.AddModelError(ex.Field ?? "", ui.T(ex.MessageAr, ex.Message));
+            return View("Index", model);
+        }
+        catch (BusinessException ex) { return OrderViews.Error(this, ex); }
     }
+
 }
-
-
-//using Microsoft.AspNetCore.Authorization;
-//using Microsoft.AspNetCore.Mvc;
-//using Pharmacy.DAL.Entities;
-//using Pharmacy.DAL.Enums;
-//using Pharmacy.Web.Models;
-//using Pharmacy.Web.Services;
-//using System.Security.Claims;
-
-//namespace Pharmacy.Web.Controllers;
-//[Authorize(Roles=AppRoles.Customer),AutoValidateAntiforgeryToken]
-//public sealed class CheckoutController(IPharmacyUiService service,DevelopmentOrderWorkflows workflow,UiText ui):Controller
-//{
-//    private Guid CustomerId=>Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-//    private string KeyName(OrderType type)=>"checkout-"+type;
-//    private void Populate(OrderSubmissionVm model,OrderType type)
-//    {
-//        model.OrderType=type;model.Cart=service.Cart();model.Addresses=service.State.Addresses.Where(a=>a.CustomerId==CustomerId).ToList();
-//    }
-//    private IActionResult Start(OrderType type)
-//    {
-//        if(type==OrderType.Normal&&service.Cart().Lines.Count==0)return RedirectToAction("Cart","Store");
-//        var model=new OrderSubmissionVm{Key=Guid.NewGuid().ToString()};Populate(model,type);
-//        model.AddressId=model.Addresses.FirstOrDefault(a=>a.IsDefault)?.Id??model.Addresses.FirstOrDefault()?.Id??0;
-//        HttpContext.Session.SetString(KeyName(type),model.Key);return View("Index",model);
-//    }
-//    [HttpGet] public IActionResult Index()=>Start(OrderType.Normal);
-//    [HttpGet] public IActionResult Prescription()=>Start(OrderType.Prescription);
-//    [HttpGet] public IActionResult RequestProduct()=>Start(OrderType.Manual);
-//    [HttpPost,RequestSizeLimit(30_000_000)] public Task<IActionResult> Index(OrderSubmissionVm model)=>Submit(model,OrderType.Normal);
-//    [HttpPost,RequestSizeLimit(30_000_000)] public Task<IActionResult> Prescription(OrderSubmissionVm model)=>Submit(model,OrderType.Prescription);
-//    [HttpPost,RequestSizeLimit(30_000_000)] public Task<IActionResult> RequestProduct(OrderSubmissionVm model)=>Submit(model,OrderType.Manual);
-//    private async Task<IActionResult> Submit(OrderSubmissionVm model,OrderType type)
-//    {
-//        Populate(model,type);
-//        if(string.IsNullOrWhiteSpace(model.Key)||model.Key!=HttpContext.Session.GetString(KeyName(type)))return BadRequest();
-//        var address=model.Addresses.FirstOrDefault(a=>a.Id==model.AddressId);
-//        if(address==null)ModelState.AddModelError("AddressId",ui.T("اختر عنواناً محفوظاً","Select a saved address"));
-//        else if(address.Latitude is not (>= -90 and <= 90)||address.Longitude is not (>= -180 and <= 180))ModelState.AddModelError("AddressId",ui.T("حدد موقع العنوان على الخريطة","Select the address location on the map"));
-//        else if(!service.State.Zones.Any(z=>z.Id==address.ZoneId&&z.IsActive))ModelState.AddModelError("AddressId",ui.T("منطقة التوصيل غير متاحة","Delivery zone unavailable"));
-//        if(!Enum.IsDefined(model.UnavailablePolicy))ModelState.AddModelError("UnavailablePolicy","Invalid policy");
-//        if(type==OrderType.Normal&&(model.Cart.Lines.Count==0||model.Cart.Lines.Any(l=>!l.Product.IsActive||!l.Product.IsAvailable||l.Quantity>l.Product.MaxOrderQuantity)))
-//            ModelState.AddModelError("",ui.T("راجع المنتجات المتوفرة والكميات في السلة","Check available products and quantities in your cart"));
-//        if(type==OrderType.Normal&&model.Images.Count>0)ModelState.AddModelError("Images",ui.T("استخدم صفحة رفع الوصفة","Use the dedicated prescription page"));
-//        if(type==OrderType.Prescription&&model.Images.Count==0)ModelState.AddModelError("Images",ui.T("أرفق صورة وصفة واحدة على الأقل","Attach at least one prescription image"));
-//        if(type==OrderType.Manual&&string.IsNullOrWhiteSpace(model.Description)&&model.Images.Count==0)ModelState.AddModelError("Description",ui.T("أدخل وصفاً أو أرفق صورة للمنتج","Enter a description or attach a product image"));
-//        if(!string.IsNullOrWhiteSpace(model.Coupon)&&workflow.CouponError(workflow.Coupon(model.Coupon),CustomerId,type==OrderType.Normal?model.Cart.Total:null) is string error)ModelState.AddModelError("Coupon",error);
-//        var images=new List<UploadPreviewVm>();
-//        if(model.Images.Count>5)ModelState.AddModelError("Images",ui.T("الحد الأقصى خمس صور","Maximum five images"));
-//        else foreach(var image in model.Images)
-//        {
-//            if(image.Length==0||image.Length>5*1024*1024||!new[]{"image/png","image/jpeg"}.Contains(image.ContentType)){ModelState.AddModelError("Images",ui.T("استخدم صور PNG أو JPEG حتى 5 ميجابايت","Use PNG or JPEG images up to 5 MB"));continue;}
-//            using var buffer=new MemoryStream();await image.CopyToAsync(buffer);var bytes=buffer.ToArray();
-//            var valid=image.ContentType=="image/png"?bytes.AsSpan().StartsWith(new byte[]{137,80,78,71,13,10,26,10}):bytes.AsSpan().StartsWith(new byte[]{255,216,255});
-//            if(!valid){ModelState.AddModelError("Images",ui.T("ملف الصورة غير صالح","Invalid image file"));continue;}
-//            images.Add(new UploadPreviewVm{Name=Path.GetFileName(image.FileName),ContentType=image.ContentType,Bytes=bytes});
-//        }
-//        if(!ModelState.IsValid)return View("Index",model);
-//        var order=workflow.Submit(model,CustomerId,type,images);HttpContext.Session.Remove(KeyName(type));
-//        TempData["Message"]=ui.T("تم إرسال الطلب لمراجعة الصيدلي","Order submitted for pharmacist review");
-//        return RedirectToAction("Order","Account",new{id=order.Id});
-//    }
-//}

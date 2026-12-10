@@ -1,4 +1,4 @@
-﻿using Pharmacy.DAL.Enums;
+using Pharmacy.DAL.Enums;
 using System.ComponentModel.DataAnnotations;
 
 namespace Pharmacy.Web.Models;
@@ -110,8 +110,8 @@ public class CheckoutVm
     [EnumDataType(typeof(UnavailablePolicy))] public UnavailablePolicy UnavailablePolicy { get; set; } = UnavailablePolicy.Replace;
     [StringLength(50)] public string? Coupon { get; set; }
     public string Key { get; set; } = "";
-    public CartVm Cart { get; set; } = new();
-    public List<AddressVm> Addresses { get; set; } = [];
+    [Microsoft.AspNetCore.Mvc.ModelBinding.Validation.ValidateNever] public CartVm Cart { get; set; } = new();
+    [Microsoft.AspNetCore.Mvc.ModelBinding.Validation.ValidateNever] public List<AddressVm> Addresses { get; set; } = [];
 }
 public sealed class OrderVm
 {
@@ -138,8 +138,10 @@ public sealed class OrderVm
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
     public string ShippingZoneAr { get; set; } = "";
     public string ShippingZoneEn { get; set; } = "";
+    public string? DriverName { get; set; }
     public bool DriverAssigned => DriverId.HasValue;
     public List<UploadPreviewVm> PrescriptionImages { get; set; } = [];
+    public List<RequestVm>? LinkedRequests { get; set; }
 }
 public sealed class RequestVm
 {
@@ -151,16 +153,6 @@ public sealed class RequestVm
     public ProductRequestStatus Status { get; set; } = ProductRequestStatus.Pending;
     public List<UploadPreviewVm> Images { get; set; } = [];
     [StringLength(1000)] public string? ReviewNotes { get; set; }
-}
-// State is a string in the current DAL; do not invent a DAL enum.
-public sealed class CouponUsageVm
-{
-    public long OrderId { get; set; }
-    public long CouponId { get; set; }
-    public decimal AppliedAmount { get; set; }
-    public DateTime ReservedAt { get; set; } = DateTime.UtcNow;
-    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
-    public string State { get; set; } = CouponUsageStates.Reserved;
 }
 public static class CouponUsageStates
 {
@@ -179,26 +171,13 @@ public sealed class CouponVm
     [Range(typeof(decimal), "0", "9999999999999999.99")] public decimal? MaximumDiscount { get; set; }
     [Range(1,int.MaxValue)] public int? GlobalLimit { get; set; }
     [Range(1,int.MaxValue)] public int? LimitPerCustomer { get; set; }
-    public decimal CalculateDiscount(decimal subtotal) => Math.Min(subtotal, Math.Min(MaximumDiscount ?? decimal.MaxValue, DiscountType == DiscountType.Percent ? decimal.Round(subtotal * Value / 100m, 2, MidpointRounding.AwayFromZero) : Value));
     public bool IsActive { get; set; } = true;
 }
-public record ManagementVm(string Section);
-public record DashboardVm(string Role, List<OrderVm> Orders, List<ProductVm> Products, List<RequestVm> Requests)
+public record ManagementVm(string Section)
 {
-    public IReadOnlyList<UserSummaryVm> Drivers { get; init; } = [];
+    public IReadOnlyList<CouponVm> Coupons { get; init; } = [];
+    public IReadOnlyList<Pharmacy.BLL.DTOs.CouponUsageDto> CouponUsages { get; init; } = [];
 }
-public sealed class DemoState
-{
-    public List<CouponUsageVm> CouponUsages { get; set; } = [];
-    public List<ProductVm> Products { get; set; } = [];
-    public Dictionary<long, int> Cart { get; set; } = [];
-    public List<long> Wishlist { get; set; } = [];
-    public List<AddressVm> Addresses { get; set; } = [];
-    public List<OrderVm> Orders { get; set; } = [];
-    public List<RequestVm> Requests { get; set; } = [];
-    public List<CategoryVm> Categories { get; set; } = [];
-    public List<BrandVm> Brands { get; set; } = [];
-    public List<ZoneVm> Zones { get; set; } = [];
-    public List<CouponVm> Coupons { get; set; } = [];
-}
-
+public record DashboardVm(string Role, List<OrderVm> Orders, Pharmacy.BLL.DTOs.DashboardDto Overview);
+public record ReportsVm(Pharmacy.BLL.DTOs.SalesReportDto Sales, Pharmacy.BLL.DTOs.DeliveryReportDto Delivery,
+    DateTime? From, DateTime? To, OrderType? Type, Guid? DriverId);

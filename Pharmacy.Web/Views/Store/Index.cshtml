@@ -1,5 +1,5 @@
-﻿@model CatalogVm
-@{ViewData["Title"]=Ui.T("المنتجات","Products"); var filterCategories = ViewBag.FilterCategories as List<CategoryVm> ?? Pharmacy.Categories.ToList(); var filterBrands = ViewBag.FilterBrands as List<BrandVm> ?? Pharmacy.State.Brands; }
+@model CatalogVm
+@{ViewData["Title"]=Ui.T("المنتجات","Products"); var filterCategories = ViewBag.FilterCategories as List<CategoryVm> ?? []; var filterBrands = ViewBag.FilterBrands as List<BrandVm> ?? []; }
 <partial name="_OrderingNav" />
 <div class="breadcrumb"><a href="/">@Ui.T("الرئيسية","Home")</a> / @Ui.T("المنتجات","Products")</div>
 <div class="section-heading"><div><span class="eyebrow">@Ui.T("رعاية جيدة تبدأ هنا","GOOD CARE STARTS HERE")</span><h1>@Ui.T("اعثر على أساسيات العناية اليومية","Find your everyday essentials")</h1></div><span class="muted">@Model.Total @Ui.T("منتج","products")</span></div>

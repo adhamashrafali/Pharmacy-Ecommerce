@@ -105,6 +105,39 @@ public sealed class ImageService : IImageService
         await DeleteBestEffortAsync(oldKey, cancellationToken);
     }
 
+    internal async Task StageOrderImagesAsync(Order order, IReadOnlyList<UploadDto> images, List<string> keys, CancellationToken ct)
+    {
+        var validated = images.Select(image => order.OrderType == OrderType.Prescription
+            ? ValidatePrescriptionUpload(image) : Validate(image)).ToList();
+        foreach (var image in validated)
+        {
+            var key = await _storage.PutAsync(image.Bytes, image.Extension, ct);
+            keys.Add(key);
+            if (order.OrderType == OrderType.Prescription)
+                order.PrescriptionImages.Add(new PrescriptionImage { ObjectKey = key });
+            else
+                order.ProductRequests.Single().ProductRequestImages.Add(new ProductRequestImage { ObjectKey = key });
+        }
+    }
+
+    internal async Task DeleteUncommittedOrderImagesAsync(IEnumerable<string> keys)
+    {
+        foreach (var key in keys) await DeleteBestEffortAsync(key, CancellationToken.None);
+    }
+
+    private static (byte[] Bytes, string Extension, string ContentType, string FileName) ValidatePrescriptionUpload(UploadDto input)
+    {
+        var decoded = Validate(input);
+        var extension = Path.GetExtension(input.FileName);
+        var matchingExtension = decoded.Extension == "png"
+            ? string.Equals(extension, ".png", StringComparison.OrdinalIgnoreCase)
+            : string.Equals(extension, ".jpg", StringComparison.OrdinalIgnoreCase) ||
+              string.Equals(extension, ".jpeg", StringComparison.OrdinalIgnoreCase);
+        if (!matchingExtension || !string.Equals(input.ContentType, decoded.ContentType, StringComparison.OrdinalIgnoreCase))
+            throw Invalid("The prescription file extension and type must match its PNG or JPEG content.");
+        return decoded;
+    }
+
     public async Task<IReadOnlyList<ImageDto>> StoreOrderImagesAsync(ActorDto actor, long orderId, IReadOnlyList<UploadDto> images, CancellationToken cancellationToken = default)
     {
         var user = await RequireActorAsync(actor, [AppRoles.Customer], cancellationToken);
@@ -124,7 +157,7 @@ public sealed class ImageService : IImageService
         else existing = await _db.PrescriptionImages.CountAsync(i => i.OrderId == orderId, cancellationToken);
         if (existing + images.Count > MaxFiles) throw Invalid("An order can have at most five images.");
 
-        var validated = images.Select(Validate).ToList(); // Reject every bad file before writing any object.
+        var validated = images.Select(image => order.OrderType == OrderType.Prescription ? ValidatePrescriptionUpload(image) : Validate(image)).ToList(); // Reject every bad file before writing any object.
         var keys = new List<string>();
         try
         {

@@ -1,12 +1,16 @@
-﻿using Pharmacy.BLL.Storage;
+using Pharmacy.BLL.Interfaces;
+using Pharmacy.BLL.Storage;
 
 namespace Pharmacy.Web.Services;
 
 public sealed class LocalFileStorage : IFileStorage
 {
     private readonly string _root;
-    public LocalFileStorage(IWebHostEnvironment env)
+    private readonly IPrivateImageStorage _privateImages;
+
+    public LocalFileStorage(IWebHostEnvironment env, IPrivateImageStorage privateImages)
     {
+        _privateImages = privateImages;
         _root = Path.Combine(env.ContentRootPath, "App_Data", "uploads");
         Directory.CreateDirectory(_root);
     }
@@ -34,6 +38,8 @@ public sealed class LocalFileStorage : IFileStorage
 
     public Task DeleteAsync(string objectKey, CancellationToken cancellationToken = default)
     {
+        if (!objectKey.Contains('/')) return _privateImages.DeleteAsync(objectKey, cancellationToken);
+
         var full = FullPath(objectKey);
         if (File.Exists(full)) File.Delete(full);
         return Task.CompletedTask;

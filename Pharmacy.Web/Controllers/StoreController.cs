@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Pharmacy.BLL.DTOs;
 using Pharmacy.BLL.Exceptions;
@@ -11,10 +11,12 @@ using System.Security.Claims;
 namespace Pharmacy.Web.Controllers;
 
 [AutoValidateAntiforgeryToken]
-public class StoreController(IPharmacyUiService service, UiText ui, ICatalogService catalog, IReferenceDataService referenceData) : Controller
+public class StoreController(IPharmacyUiService service, UiText ui, ICatalogService catalog, IReferenceDataService referenceData, DevelopmentAccounts? demoAccounts = null) : Controller
 {
     public async Task<IActionResult> Index(string? q, int? category, int? brandId, string sort = "featured", bool available = false, int page = 1, CancellationToken cancellationToken = default)
     {
+        if (demoAccounts is not null) return DemoIndex(q, category, brandId, sort, available, page);
+
         try
         {
             var actor = CurrentActorOrNull();
@@ -57,6 +59,12 @@ public class StoreController(IPharmacyUiService service, UiText ui, ICatalogServ
 
     public async Task<IActionResult> Details(long id, CancellationToken cancellationToken)
     {
+        if (demoAccounts is not null)
+        {
+            var product = service.State.Products.FirstOrDefault(p => p.Id == id && p.IsActive);
+            return product is null ? NotFound() : View(product);
+        }
+
         try
         {
             var dto = await catalog.GetAsync(CurrentActorOrNull(), id, includeInactive: false, cancellationToken);
@@ -90,8 +98,8 @@ public class StoreController(IPharmacyUiService service, UiText ui, ICatalogServ
     {
         try
         {
-            var p = await catalog.GetAsync(CurrentActorOrNull(), id, includeInactive: false, cancellationToken);
-            if (!p.IsActive || !p.IsAvailable || quantity < 1 || (p.MaxOrderQuantity.HasValue && quantity > p.MaxOrderQuantity.Value))
+            var p = await FindStoreProductAsync(id, cancellationToken);
+            if (p is null || !p.IsActive || !p.IsAvailable || quantity < 1 || (p.MaxOrderQuantity.HasValue && quantity > p.MaxOrderQuantity.Value))
                 return BadRequest();
 
             // Keep existing session-cart behavior (cart domain is Developer 2 scope), but enforce DB availability.
@@ -122,8 +130,8 @@ public class StoreController(IPharmacyUiService service, UiText ui, ICatalogServ
                 return RedirectToAction(nameof(Cart));
             }
 
-            var p = await catalog.GetAsync(CurrentActorOrNull(), id, includeInactive: false, cancellationToken);
-            if (!p.IsActive || !p.IsAvailable || (p.MaxOrderQuantity.HasValue && quantity > p.MaxOrderQuantity.Value))
+            var p = await FindStoreProductAsync(id, cancellationToken);
+            if (p is null || !p.IsActive || !p.IsAvailable || (p.MaxOrderQuantity.HasValue && quantity > p.MaxOrderQuantity.Value))
                 return BadRequest();
 
             service.State.Cart[id] = quantity;
@@ -141,8 +149,8 @@ public class StoreController(IPharmacyUiService service, UiText ui, ICatalogServ
     {
         try
         {
-            var p = await catalog.GetAsync(CurrentActorOrNull(), id, includeInactive: false, cancellationToken);
-            if (!p.IsActive) return NotFound();
+            var p = await FindStoreProductAsync(id, cancellationToken);
+            if (p is null || !p.IsActive) return NotFound();
             if (!service.State.Wishlist.Remove(id)) service.State.Wishlist.Add(id);
             service.Save();
             return LocalRedirect(Url.IsLocalUrl(returnUrl) ? returnUrl! : "/Store/Wishlist");
@@ -158,6 +166,25 @@ public class StoreController(IPharmacyUiService service, UiText ui, ICatalogServ
     {
         Response.Cookies.Append("pharma-language", language == "en" ? "en" : "ar", new CookieOptions { HttpOnly = true, SameSite = SameSiteMode.Lax, IsEssential = true, MaxAge = TimeSpan.FromDays(365) });
         return LocalRedirect(Url.IsLocalUrl(returnUrl) ? returnUrl! : "/");
+    }
+
+    private IActionResult DemoIndex(string? q, int? category, int? brandId, string sort="featured", bool available=false, int page=1)
+    {
+        var products=service.State.Products.Where(p=>p.IsActive);
+        if(!string.IsNullOrWhiteSpace(q)) products=products.Where(p=>p.NameAr.Contains(q,StringComparison.OrdinalIgnoreCase)||p.NameEn.Contains(q,StringComparison.OrdinalIgnoreCase));
+        if(category.HasValue) products=products.Where(p=>p.CategoryIds.Contains(category.Value));
+        if(brandId.HasValue) products=products.Where(p=>p.BrandId==brandId);
+        if(available) products=products.Where(p=>p.IsAvailable);
+        products=sort switch {"price"=>products.OrderBy(p=>p.Price),"price-desc"=>products.OrderByDescending(p=>p.Price),"name"=>products.OrderBy(p=>ui.T(p.NameAr,p.NameEn)),_=>products.OrderBy(p=>p.Id)};
+        var count=products.Count(); page=Math.Clamp(page,1,Math.Max(1,(int)Math.Ceiling(count/8m)));
+        return View(new CatalogVm{Products=products.Skip((page-1)*8).Take(8).ToList(),Q=q,Category=category,BrandId=brandId,Sort=sort,Available=available,Page=page,Total=count});
+    }
+
+    private async Task<ProductVm?> FindStoreProductAsync(long id, CancellationToken cancellationToken)
+    {
+        if (demoAccounts is not null) return service.State.Products.FirstOrDefault(p => p.Id == id);
+        var product = await catalog.GetAsync(CurrentActorOrNull(), id, includeInactive: false, cancellationToken);
+        return MapProduct(product);
     }
 
     private ActorDto? CurrentActorOrNull()

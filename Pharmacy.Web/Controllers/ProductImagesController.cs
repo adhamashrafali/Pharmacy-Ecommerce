@@ -1,40 +1,40 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Mvc;
 using Pharmacy.BLL.DTOs;
 using Pharmacy.BLL.Exceptions;
 using Pharmacy.BLL.Interfaces;
-using System.Security.Claims;
+using Pharmacy.DAL.Entities;
+using Pharmacy.Web.Services;
 
 namespace Pharmacy.Web.Controllers;
 
-public sealed class ProductImagesController(IImageService images) : Controller
+public sealed class ProductImagesController(IPharmacyUiService demo, IImageService images, IHostEnvironment environment, DevelopmentAccounts? demoAccounts = null) : Controller
 {
     [HttpGet]
     public async Task<IActionResult> Image(long productId, long imageId, CancellationToken cancellationToken)
     {
+        Response.Headers["Cache-Control"] = "private, no-store";
+        if (demoAccounts is not null) return MockImage(productId, imageId);            // database-free development accounts
         try
         {
-            var actor = CurrentActorOrNull();
-            var content = await images.ReadProductAsync(actor, productId, imageId, cancellationToken);
+            var result = await images.ReadProductAsync(ActorOrNull(), productId, imageId, cancellationToken);
             Response.Headers["X-Content-Type-Options"] = "nosniff";
-            Response.Headers["Cache-Control"] = "private, no-store";
-            return File(content.Content, content.ContentType);
+            return File(result.Content, result.ContentType);
         }
-        catch (BusinessException ex) when (ex.Error == BusinessError.NotFound || ex.Error == BusinessError.Forbidden)
+        catch (BusinessException ex) when (ex.Error is BusinessError.NotFound or BusinessError.Forbidden)
         {
-            return NotFound();
-        }
-        catch (BusinessException)
-        {
-            return NotFound();
+            // Development products still come from the shared mock fixtures when the database has no such image.
+            return environment.IsDevelopment() ? MockImage(productId, imageId) : NotFound();
         }
     }
 
-    private ActorDto? CurrentActorOrNull()
+    private IActionResult MockImage(long productId, long imageId)
     {
-        var idStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        var role = User.FindFirstValue(ClaimTypes.Role);
-        if (!Guid.TryParse(idStr, out var id) || id == Guid.Empty || string.IsNullOrWhiteSpace(role))
-            return null;
-        return new ActorDto(id, role);
+        var product = demo.State.Products.FirstOrDefault(p => p.Id == productId);
+        if (product == null || (!product.IsActive && !User.IsInRole(AppRoles.Admin)) || product.Image?.Id != imageId) return NotFound();
+        Response.Headers["X-Content-Type-Options"] = "nosniff";
+        return File(product.Image.Bytes, product.Image.ContentType);
     }
+
+    private ActorDto? ActorOrNull() => Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) && User.FindFirstValue(ClaimTypes.Role) is string role ? new ActorDto(id, role) : null;
 }

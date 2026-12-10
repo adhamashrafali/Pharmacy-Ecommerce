@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Pharmacy.BLL.DTOs;
 using Pharmacy.BLL.Exceptions;
 using Pharmacy.BLL.Interfaces;
@@ -8,10 +8,12 @@ using System.Security.Claims;
 
 namespace Pharmacy.Web.Controllers
 {
-    public class HomeController(Pharmacy.Web.Services.IPharmacyUiService service, ICatalogService catalog, IReferenceDataService referenceData) : Controller
+    public class HomeController(Pharmacy.Web.Services.IPharmacyUiService service, ICatalogService catalog, IReferenceDataService referenceData, Pharmacy.Web.Services.DevelopmentAccounts? demoAccounts = null) : Controller
     {
         public async Task<IActionResult> Index(CancellationToken cancellationToken)
         {
+            if (demoAccounts is not null) return View(service.State.Products.Where(p => p.IsActive).Take(4).ToList());
+
             try
             {
                 var actor = CurrentActorOrNull();

@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Pharmacy.BLL.DTOs;
 using Pharmacy.BLL.Exceptions;
@@ -15,12 +15,12 @@ namespace Pharmacy.Web.Areas.Admin.Controllers;
 public sealed class DashboardController(
     IPharmacyUiService service,
     UiText ui,
-    DevelopmentAccounts accounts,
+    IDriverDirectory drivers,
     DevelopmentOrderWorkflows workflow,
     ICatalogService catalog,
-    IReferenceDataService referenceData) : Pharmacy.Web.Controllers.OrderEditorControllerBase(service, workflow)
+    IReferenceDataService referenceData, DevelopmentAccounts? demoAccounts = null) : Pharmacy.Web.Controllers.OrderEditorControllerBase(service, workflow)
 {
-    public IActionResult Index() => View(new DashboardVm(AppRoles.Admin, UiService.State.Orders.ToList(), UiService.State.Products, UiService.State.Requests) { Drivers = accounts.List(AppRoles.Driver).Where(d => d.IsActive).ToList() });
+    public async Task<IActionResult> Index(CancellationToken cancellationToken) => View(new DashboardVm(AppRoles.Admin, UiService.State.Orders.ToList(), UiService.State.Products, UiService.State.Requests) { Drivers = (await drivers.ActiveDriversAsync(User, cancellationToken)).ToList() });
 
     public IActionResult Order(long id)
     {
@@ -32,6 +32,8 @@ public sealed class DashboardController(
 
     public async Task<IActionResult> Products(CancellationToken cancellationToken)
     {
+        if (demoAccounts is not null) return DemoProducts();
+
         try
         {
             var actor = CurrentActor();
@@ -49,6 +51,8 @@ public sealed class DashboardController(
 
     public async Task<IActionResult> Product(long? id, CancellationToken cancellationToken)
     {
+        if (demoAccounts is not null) { PopulateDemoReferenceLists(); return DemoProduct(id); }
+
         try
         {
             await PopulateReferenceListsAsync(cancellationToken);
@@ -70,6 +74,8 @@ public sealed class DashboardController(
     [HttpPost, RequestSizeLimit(6_000_000)]
     public async Task<IActionResult> Product(ProductVm model, CancellationToken cancellationToken)
     {
+        if (demoAccounts is not null) { PopulateDemoReferenceLists(); return await SaveDemoProductAsync(model); }
+
         model.CategoryIds = model.CategoryIds?.Distinct().ToList() ?? [];
         if (!ModelState.IsValid)
         {
@@ -115,6 +121,8 @@ public sealed class DashboardController(
 
     public async Task<IActionResult> Manage(string section = "Categories", CancellationToken cancellationToken = default)
     {
+        if (demoAccounts is not null) { PopulateDemoReferenceLists(); return DemoManage(section); }
+
         if (section is not ("Categories" or "Brands" or "DeliveryZones" or "Coupons")) return NotFound();
         if (section is "Categories" or "Brands" or "DeliveryZones")
         {
@@ -129,6 +137,8 @@ public sealed class DashboardController(
     [HttpPost]
     public async Task<IActionResult> SaveBrand(BrandVm model, CancellationToken cancellationToken)
     {
+        if (demoAccounts is not null) { PopulateDemoReferenceLists(); return DemoSaveBrand(model); }
+
         if (!ModelState.IsValid) return await ManageInvalid("Brands", cancellationToken);
         try
         {
@@ -149,6 +159,8 @@ public sealed class DashboardController(
     [HttpPost]
     public async Task<IActionResult> SaveCategory(CategoryVm model, CancellationToken cancellationToken)
     {
+        if (demoAccounts is not null) { PopulateDemoReferenceLists(); return DemoSaveCategory(model); }
+
         if (!ModelState.IsValid) return await ManageInvalid("Categories", cancellationToken);
         try
         {
@@ -169,6 +181,8 @@ public sealed class DashboardController(
     [HttpPost]
     public async Task<IActionResult> SaveZone(ZoneVm model, CancellationToken cancellationToken)
     {
+        if (demoAccounts is not null) { PopulateDemoReferenceLists(); return DemoSaveZone(model); }
+
         if (!ModelState.IsValid) return await ManageInvalid("DeliveryZones", cancellationToken);
         try
         {
@@ -269,5 +283,64 @@ public sealed class DashboardController(
         if (bytes.Length >= 8 && bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47
             && bytes[4] == 0x0D && bytes[5] == 0x0A && bytes[6] == 0x1A && bytes[7] == 0x0A) return "image/png";
         return null;
+    }
+
+    private void PopulateDemoReferenceLists()
+    {
+        ViewBag.Brands = UiService.State.Brands;
+        ViewBag.Categories = UiService.State.Categories;
+        ViewBag.Zones = UiService.State.Zones;
+    }
+
+    private IActionResult DemoProducts()
+    {
+        ViewBag.BrandNames = UiService.State.Brands.ToDictionary(b => b.Id, b => b.Name);
+        return View("Products", UiService.State.Products);
+    }
+    private IActionResult DemoProduct(long? id) { var p = UiService.State.Products.FirstOrDefault(p => p.Id == id); return id.HasValue && p == null ? NotFound() : View("Product", p ?? new ProductVm()); }
+    private async Task<IActionResult> SaveDemoProductAsync(ProductVm model)
+    {
+        var existing = UiService.State.Products.FirstOrDefault(p => p.Id == model.Id);
+        if (model.Id != 0 && existing == null) return NotFound();
+        model.CategoryIds = model.CategoryIds.Distinct().ToList();
+        if (model.CategoryIds.Any(id => !UiService.State.Categories.Any(c => c.Id == id))) ModelState.AddModelError("CategoryIds", ui.T("اختر أقساماً صالحة", "Select valid categories"));
+        if (model.BrandId.HasValue && !UiService.State.Brands.Any(b => b.Id == model.BrandId)) ModelState.AddModelError("BrandId", ui.T("اختر علامة تجارية صالحة", "Select a valid brand"));
+        model.Image = existing?.Image;
+        UploadPreviewVm? image = null;
+        if (model.ImageUpload != null)
+        { image = await DevelopmentUiImages.Read(model.ImageUpload); if (image == null) ModelState.AddModelError("ImageUpload", "Use a valid PNG/JPEG up to 5 MB / استخدم صورة صالحة حتى 5 ميجابايت"); }
+        if (!ModelState.IsValid) return View("Product", model);
+        if (existing != null) { model.Color = existing.Color; model.Pack = existing.Pack; }
+        else model.Id = UiService.State.Products.Select(p => p.Id).DefaultIfEmpty().Max() + 1;
+        if (model.RemoveImage) model.Image = null;
+        if (image != null) { DevelopmentUiImages.Assign(image, "products"); model.Image = image; }
+        model.ImageUpload = null; model.RemoveImage = false;
+        UiService.State.Products.RemoveAll(p => p.Id == model.Id); UiService.State.Products.Add(model); UiService.Save(); return RedirectToAction(nameof(Products));
+    }
+    private IActionResult DemoManage(string section = "Categories") => section is "Categories" or "Brands" or "DeliveryZones" or "Coupons" ? View("Manage", new ManagementVm(section)) : NotFound();
+    private IActionResult DemoSaveBrand(BrandVm model)
+    {
+        model.Name = (model.Name ?? "").Trim();
+        if (UiService.State.Brands.Any(b => b.Id != model.Id && b.Name.Equals(model.Name, StringComparison.OrdinalIgnoreCase))) ModelState.AddModelError("Name", "Brand name already exists / الاسم مستخدم");
+        if (!ModelState.IsValid) return DemoManage("Brands");
+        var rows = UiService.State.Brands; if (model.Id != 0 && !rows.Any(r => r.Id == model.Id)) return NotFound();
+        if (model.Id == 0) model.Id = rows.Select(r => r.Id).DefaultIfEmpty().Max() + 1;
+        rows.RemoveAll(r => r.Id == model.Id); rows.Add(model); UiService.Save(); return RedirectToAction(nameof(Manage), new { section = "Brands" });
+    }
+    private IActionResult DemoSaveCategory(CategoryVm model)
+    {
+        if (!ModelState.IsValid) return DemoManage("Categories");
+        var rows = UiService.State.Categories; var previous = rows.FirstOrDefault(r => r.Id == model.Id);
+        if (model.Id != 0 && previous == null) return NotFound();
+        if (model.Id == 0) model.Id = rows.Select(r => r.Id).DefaultIfEmpty().Max() + 1;
+        model.Symbol = previous?.Symbol ?? "✚"; rows.RemoveAll(r => r.Id == model.Id); rows.Add(model); UiService.Save(); return RedirectToAction(nameof(Manage), new { section = "Categories" });
+    }
+    private IActionResult DemoSaveZone(ZoneVm model)
+    {
+        if (UiService.State.Zones.Any(z => z.Id != model.Id && (z.NameAr == model.NameAr || z.NameEn == model.NameEn))) ModelState.AddModelError("NameEn", "Zone name already exists / الاسم مستخدم");
+        if (!ModelState.IsValid) return DemoManage("DeliveryZones");
+        var rows = UiService.State.Zones; if (model.Id != 0 && !rows.Any(r => r.Id == model.Id)) return NotFound();
+        if (model.Id == 0) model.Id = rows.Select(r => r.Id).DefaultIfEmpty().Max() + 1;
+        rows.RemoveAll(r => r.Id == model.Id); rows.Add(model); UiService.Save(); return RedirectToAction(nameof(Manage), new { section = "DeliveryZones" });
     }
 }

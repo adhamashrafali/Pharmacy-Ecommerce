@@ -157,6 +157,63 @@ internal static class OrderChecks
             BusinessError.Validation, "Invalid image extension rejected");
         await Reject(() => orders.SubmitAsync(customer, Prescription(upload with { Content = [1, 2, 3] })),
             BusinessError.Validation, "Invalid image content rejected");
+        var requests = sp.GetRequiredService<IProductRequestService>();
+        SubmitOrderDto Manual(params UploadDto[] files) => Normal("ORDER10") with
+        {
+            OrderType = OrderType.Manual, Images = files, Description = "Requested products"
+        };
+        await Reject(() => orders.SubmitAsync(customer, Manual()), BusinessError.Validation, "Manual checkout requires an image");
+        await Reject(() => orders.SubmitAsync(customer, Manual(upload with { ContentType = "image/jpeg" })),
+            BusinessError.Validation, "Manual images use the prescription content-type validation");
+        await Reject(() => orders.SubmitAsync(other, Manual(upload)), BusinessError.Validation, "Manual checkout rejects a foreign address");
+        var singleManual = await orders.SubmitAsync(customer, Manual(upload));
+        Check(singleManual.Requests.Single().Images.Count == 1, "Manual checkout accepts one image");
+        var manualInput = Manual(upload, upload);
+        var manual = await orders.SubmitAsync(customer, manualInput);
+        var request = manual.Requests.Single();
+        Check(manual.Status == OrderStatus.PendingReview && manual.CustomerId == customer.UserId &&
+            manual.Items.Count == 0 && manual.PrescriptionImages.Count == 0 && manual.Total is null &&
+            request.OrderId == manual.Id && request.Images.Select(i => i.Id).Distinct().Count() == 2,
+            "One pending manual order and one linked request contain both images");
+        Check((await orders.SubmitAsync(customer, manualInput)).Requests.Single().Id == request.Id,
+            "Replaying manual checkout does not create a new request or order");
+        Check((await requests.SearchAsync(customer)).Items.Any(r => r.Id == request.Id) &&
+            !(await requests.SearchAsync(other)).Items.Any(r => r.Id == request.Id), "Manual requests appear only in the owner's history");
+        var details = await requests.GetForStaffAsync(admin, request.Id);
+        Check(details.Shipping == manual.Shipping && details.OrderStatus == OrderStatus.PendingReview &&
+            details.Request.Images.Count == 2, "Staff details expose the delivery snapshot and both images");
+        Check((await attachments.ReadRequestAsync(admin, request.Id, request.Images[0].Id)).Content.SequenceEqual(png),
+            "Staff can read a linked request image");
+        await Reject(() => attachments.ReadRequestAsync(other, request.Id, request.Images[0].Id),
+            BusinessError.NotFound, "Another customer cannot read linked request images");
+        await Reject(() => requests.ReviewAsync(admin, request.Id, ProductRequestStatus.Approved, null),
+            BusinessError.InvalidState, "Linked requests cannot bypass the order editor");
+        var legacy = await requests.SubmitAsync(customer, new SubmitManualRequestDto("Legacy standalone request", []));
+        Check(legacy.OrderId is null && (await requests.ReviewAsync(admin, legacy.Id, ProductRequestStatus.Approved, null)).Status ==
+            ProductRequestStatus.Approved, "Legacy standalone request review remains available");
+        var manualReview = Edit(true, new ReviewItemInputDto(null, first.Id, 2, null),
+            new ReviewItemInputDto(null, second.Id, 1, null));
+        async Task<OrderDto?> TryApproveManualAsync(ActorDto staff)
+        {
+            await using var scope = sp.GetRequiredService<IServiceScopeFactory>().CreateAsyncScope();
+            try
+            {
+                return await scope.ServiceProvider.GetRequiredService<IOrderReviewService>()
+                    .ApproveAsync(staff, manual.Id, manualReview);
+            }
+            catch (BusinessException ex) when (ex.Error == BusinessError.InvalidState) { return null; }
+        }
+
+        var approvals = await Task.WhenAll(TryApproveManualAsync(admin), TryApproveManualAsync(pharmacist));
+        var reviewed = approvals.OfType<OrderDto>().Single();
+        Check(approvals.Count(o => o is null) == 1 && reviewed.Id == manual.Id &&
+            reviewed.Status == OrderStatus.Preparing && reviewed.Items.Count == 2 && reviewed.Total == 136.50m &&
+            reviewed.Requests.Single().Status == ProductRequestStatus.Approved, "Concurrent review approves once using shared pricing");
+        await review.RejectAsync(admin, singleManual.Id, "Test reason");
+        var rejectedManual = await orders.GetAsync(customer, singleManual.Id);
+        Check(rejectedManual.Status == OrderStatus.Cancelled && rejectedManual.Requests.Single().Status == ProductRequestStatus.Rejected,
+            "Rejecting the order updates its linked request");
+
         var prescription = await orders.SubmitAsync(customer, Prescription(upload));
         Check(prescription.PrescriptionImages.Count == 1 && prescription.Items.Count == 0 && prescription.Total is null, "One-image prescription");
         var multi = await orders.SubmitAsync(customer, Prescription(upload, upload));
@@ -209,7 +266,7 @@ internal static class OrderChecks
         storage.FailAfter = 1;
         try
         {
-            await orders.SubmitAsync(customer, Prescription(upload, upload));
+            await orders.SubmitAsync(customer, Manual(upload, upload));
             throw new InvalidOperationException("Expected storage failure");
         }
         catch (IOException) { db.ChangeTracker.Clear(); }

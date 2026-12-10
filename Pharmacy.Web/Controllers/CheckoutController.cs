@@ -16,10 +16,16 @@ public sealed class CheckoutController(UiText ui, IOrderService orders, ICartSer
 {
     [HttpGet] public Task<IActionResult> Index(CancellationToken cancellationToken) => Start(OrderType.Normal, cancellationToken);
     [HttpGet] public Task<IActionResult> Prescription(CancellationToken cancellationToken) => Start(OrderType.Prescription, cancellationToken);
-    [HttpGet] public IActionResult RequestProduct() => RedirectToAction("Request", "Account");
+    [HttpGet("/Checkout/RequestProduct")]
+    [HttpGet("/Account/Request")]
+    public Task<IActionResult> RequestProduct(CancellationToken cancellationToken) => Start(OrderType.Manual, cancellationToken);
     [HttpPost, RequestSizeLimit(30_000_000), Pharmacy.Web.Filters.RequireVerifiedPhone] public Task<IActionResult> Index(OrderSubmissionVm model, CancellationToken cancellationToken) => Submit(model, OrderType.Normal, cancellationToken);
     [HttpPost, RequestSizeLimit(30_000_000), Pharmacy.Web.Filters.RequireVerifiedPhone] public Task<IActionResult> Prescription(OrderSubmissionVm model, CancellationToken cancellationToken) => Submit(model, OrderType.Prescription, cancellationToken);
-    [HttpPost, RequestSizeLimit(30_000_000), Pharmacy.Web.Filters.RequireVerifiedPhone] public IActionResult RequestProduct(OrderSubmissionVm model) => RedirectToAction("Request", "Account");
+    [HttpPost("/Checkout/RequestProduct")]
+    [HttpPost("/Account/Request")]
+    [RequestSizeLimit(30_000_000), Pharmacy.Web.Filters.RequireVerifiedPhone]
+    public Task<IActionResult> RequestProduct(OrderSubmissionVm model, CancellationToken cancellationToken) =>
+        Submit(model, OrderType.Manual, cancellationToken);
     private async Task<IActionResult> Start(OrderType type, CancellationToken ct)
     {
         var model = new OrderSubmissionVm { Key = Guid.NewGuid().ToString() };

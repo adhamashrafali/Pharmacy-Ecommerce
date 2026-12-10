@@ -86,7 +86,7 @@ public sealed class ProductRequestService(PharmacyDbContext db, UserManager<Appl
         ValidatePaging(status, page, pageSize);
         var query = db.ProductRequests.AsNoTracking().AsQueryable();
         if (status.HasValue) query = query.Where(r => r.Status == status.Value);
-        if (actor.Role == AppRoles.Customer) query = query.Where(r => r.CustomerId == user.Id || r.CustomerId == null && r.Order != null && r.Order.CustomerId == user.Id);
+        if (actor.Role == AppRoles.Customer) query = query.Where(r => (r.OrderId == null ? r.CustomerId : r.Order!.CustomerId) == user.Id);
         var total = await query.CountAsync(cancellationToken);
         var rows = await query.Include(r => r.ProductRequestImages)
             .OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
@@ -125,9 +125,9 @@ public sealed class ProductRequestService(PharmacyDbContext db, UserManager<Appl
         if (decision == ProductRequestStatus.Rejected && clean is null)
             throw Invalid("Explain the reason for rejecting the request.", "Notes");
 
-        // Single conditional UPDATE: only a request that is still Pending can be reviewed, so two reviewers can never both win.
+        // Linked requests are reviewed through the order editor so both statuses change together.
         var now = DateTime.UtcNow;
-        var affected = await db.ProductRequests.Where(r => r.Id == requestId && r.Status == ProductRequestStatus.Pending)
+        var affected = await db.ProductRequests.Where(r => r.Id == requestId && r.OrderId == null && r.Status == ProductRequestStatus.Pending)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(r => r.Status, decision)
                 .SetProperty(r => r.ReviewedBy, reviewer.Id)
@@ -135,7 +135,11 @@ public sealed class ProductRequestService(PharmacyDbContext db, UserManager<Appl
                 .SetProperty(r => r.ReviewNotes, clean), cancellationToken);
         if (affected == 0)
         {
-            if (!await db.ProductRequests.AnyAsync(r => r.Id == requestId, cancellationToken)) throw NotFound();
+            var request = await db.ProductRequests.AsNoTracking()
+                .Where(r => r.Id == requestId).Select(r => new { r.OrderId }).SingleOrDefaultAsync(cancellationToken);
+            if (request is null) throw NotFound();
+            if (request.OrderId.HasValue)
+                throw new BusinessException(BusinessError.InvalidState, "Review this request through its linked order.", "راجع هذا الطلب من خلال الطلب المرتبط به.");
             throw new BusinessException(BusinessError.InvalidState, "This request has already been reviewed.", "تمت مراجعة هذا الطلب بالفعل.");
         }
         return await ProjectAsync(requestId, null, cancellationToken);
@@ -145,16 +149,17 @@ public sealed class ProductRequestService(PharmacyDbContext db, UserManager<Appl
 
     private async Task<List<StaffProductRequestDto>> WithOwnersAsync(IReadOnlyList<ProductRequest> requests, CancellationToken ct)
     {
-        var ownerIds = requests.Select(r => r.CustomerId ?? r.Order?.CustomerId).Where(id => id.HasValue).Select(id => id!.Value).Distinct().ToList();
+        var ownerIds = requests.Select(r => r.Order?.CustomerId ?? r.CustomerId).Where(id => id.HasValue).Select(id => id!.Value).Distinct().ToList();
         var owners = ownerIds.Count == 0
             ? new Dictionary<Guid, (string Name, string? Phone, string? Email)>()
             : (await db.Users.AsNoTracking().Where(u => ownerIds.Contains(u.Id)).Select(u => new { u.Id, u.FirstName, u.LastName, u.PhoneNumber, u.Email }).ToListAsync(ct))
                 .ToDictionary(u => u.Id, u => (Name: $"{u.FirstName} {u.LastName}".Trim(), Phone: u.PhoneNumber, Email: u.Email));
         return requests.Select(r =>
         {
-            var ownerId = r.CustomerId ?? r.Order?.CustomerId;
+            var ownerId = r.Order?.CustomerId ?? r.CustomerId;
             var found = ownerId.HasValue && owners.TryGetValue(ownerId.Value, out var o) ? o : default;
-            return new StaffProductRequestDto(IdentityMappings.ToRequestDto(r), ownerId, ownerId.HasValue ? found.Name : null, found.Phone, found.Email, r.Order?.Status);
+            return new StaffProductRequestDto(IdentityMappings.ToRequestDto(r), ownerId, ownerId.HasValue ? found.Name : null, found.Phone, found.Email, r.Order?.Status,
+                r.Order is { } order ? IdentityMappings.ToShippingDto(order) : null);
         }).ToList();
     }
 
@@ -268,7 +273,7 @@ public sealed class ProductRequestService(PharmacyDbContext db, UserManager<Appl
 //        if (page < 1 || pageSize is < 1 or > 100 || status.HasValue && !Enum.IsDefined(status.Value)) throw Invalid("The request filter is invalid.");
 //        var query = db.ProductRequests.AsNoTracking().AsQueryable();
 //        if (status.HasValue) query = query.Where(r => r.Status == status.Value);
-//        if (actor.Role == AppRoles.Customer) query = query.Where(r => r.CustomerId == user.Id || r.CustomerId == null && r.Order != null && r.Order.CustomerId == user.Id);
+//        if (actor.Role == AppRoles.Customer) query = query.Where(r => (r.OrderId == null ? r.CustomerId : r.Order!.CustomerId) == user.Id);
 //        var total = await query.CountAsync(cancellationToken);
 //        var requests = await query.OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id).Skip((page - 1) * pageSize).Take(pageSize)
 //            .Select(r => new { r.Id, r.OrderId, r.Description, r.Status, r.ReviewedBy, r.ReviewedAt, r.ReviewNotes, r.CreatedAt, Images = r.ProductRequestImages.Select(i => new ImageDto(i.Id, i.ObjectKey.EndsWith(".png") ? "image.png" : "image.jpg")).ToList() })

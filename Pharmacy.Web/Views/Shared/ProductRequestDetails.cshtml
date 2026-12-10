@@ -21,15 +21,30 @@
     }
 </p>
 <p>@Ui.T("تاريخ الإرسال", "Submitted"): @request.CreatedAt.ToLocalTime().ToString("g")@if (request.OrderId.HasValue){
-    <text> · @Ui.T("طلب", "Order") #@request.OrderId</text>
+    <text> · </text><a asp-area="@area" asp-controller="Dashboard" asp-action="Order" asp-route-id="@request.OrderId">@Ui.T("عرض الطلب", "View order") #PC-@request.OrderId</a>
 }
 </p>
+    @if (Model.Shipping is { } shipping)
+    {
+        <h2>@Ui.T("بيانات التوصيل", "Delivery details")</h2>
+        <p>@shipping.Name · <bdi>@shipping.Phone</bdi><br />
+            @shipping.BuildingNumber، @shipping.Street · @shipping.City · @shipping.Governorate<br />
+            @shipping.District · @shipping.Floor · @shipping.Apartment · @shipping.Landmark · @shipping.Directions<br />
+            @Ui.T(shipping.ZoneAr, shipping.ZoneEn)
+        </p>
+        <p>@Ui.T("الدفع عند الاستلام", "Cash on delivery")</p>
+        <p>@Ui.T("حالة الطلب", "Order status"): @Ui.Status(Model.OrderStatus!.Value)</p>
+        @if (Model.OrderStatus == OrderStatus.PendingReview)
+        {
+            <a class="btn btn-primary" asp-area="@area" asp-controller="Dashboard" asp-action="Review" asp-route-id="@request.OrderId">@Ui.T("مراجعة الطلب وتحديد المنتجات", "Review order and select products")</a>
+        }
+    }
     @if (request.Images.Count > 0)
 {
     <h2>@Ui.T("الصور", "Images")</h2>
     @foreach (var image in request.Images)
     {
-        <a class="btn btn-sm btn-outline-primary me-2" href="/OrderImages/Request?requestId=@request.Id&amp;imageId=@image.Id" target="_blank" rel="noopener">@Ui.T("عرض صورة", "View image")</a>
+        <a class="btn btn-sm btn-outline-primary me-2" href="/OrderImages/Request?requestId=@request.Id&amp;imageId=@image.Id" target="_blank" rel="noopener"><img class="attachment-preview" src="/OrderImages/Request?requestId=@request.Id&amp;imageId=@image.Id" alt="@Ui.T("صورة المنتج", "Product image")" /><span>@Ui.T("عرض صورة", "View image")</span></a>
     }
 }
 @if (request.ReviewedAt.HasValue)
@@ -38,7 +53,7 @@
     <p>@request.ReviewedAt.Value.ToLocalTime().ToString("g") — @request.ReviewNotes</p>
 }
 </article>
-@if (request.Status == ProductRequestStatus.Pending)
+@if (request.OrderId is null && request.Status == ProductRequestStatus.Pending)
 {
     <form method="post" asp-area="@area" asp-controller="ProductRequests" asp-action="Review" class="panel section">
         <input type="hidden" name="requestId" value="@request.Id" />

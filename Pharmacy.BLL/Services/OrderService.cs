@@ -36,12 +36,11 @@ public sealed class OrderService(
             throw Invalid("Enter a valid shipping phone.", "ShippingPhone");
         if (code?.Length > 50) throw Invalid("The coupon code is too long.", "Coupon");
         if (input.Images is null || input.Images.Count > 5 ||
-            input.OrderType == OrderType.Prescription && input.Images.Count == 0 ||
+            (input.OrderType is OrderType.Prescription or OrderType.Manual) && input.Images.Count == 0 ||
             input.OrderType == OrderType.Normal && input.Images.Count > 0)
             throw Invalid("Check the number of attached images.", "Images");
-        if (input.OrderType == OrderType.Manual && (description?.Length > 1000 ||
-            string.IsNullOrEmpty(description) && input.Images.Count == 0))
-            throw Invalid("Enter a description or attach a product image.", "Description");
+        if (input.OrderType == OrderType.Manual && description?.Length > 1000)
+            throw Invalid("Keep the product description under 1000 characters.", "Description");
 
         var keys = new List<string>();
         long orderId;

@@ -9,4 +9,6 @@ public interface IImageService
     Task<ImageDto> ReplaceProductAsync(ActorDto actor, long productId, UploadDto input, CancellationToken cancellationToken = default);
     Task RemoveProductAsync(ActorDto actor, long productId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<ImageDto>> StoreOrderImagesAsync(ActorDto actor, long orderId, IReadOnlyList<UploadDto> images, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<ImageDto>> StoreRequestImagesAsync(ActorDto actor, long requestId, IReadOnlyList<UploadDto> images, CancellationToken cancellationToken = default);
+
 }

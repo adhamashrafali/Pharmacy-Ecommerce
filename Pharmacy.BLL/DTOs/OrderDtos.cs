@@ -3,6 +3,8 @@ namespace Pharmacy.BLL.DTOs;
 
 public sealed record SubmitOrderDto(Guid CheckoutKey, OrderType OrderType, long AddressId, string ShippingName,
     string ShippingPhone, UnavailablePolicy UnavailablePolicy, string? CouponCode, string? Description, IReadOnlyList<UploadDto> Images);
+public sealed record SubmitManualRequestDto(string? Description, IReadOnlyList<UploadDto> Images);
+
 public sealed record OrderItemDto(long Id, long ProductId, string NameAr, string NameEn, int Quantity,
     decimal UnitPrice, decimal? LineTotal, string? ReplacementReason);
 public sealed record ProductRequestDto(long Id, long? OrderId, string Description, ProductRequestStatus Status,

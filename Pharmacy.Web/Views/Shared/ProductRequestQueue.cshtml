@@ -1,0 +1,89 @@
+﻿@* @model Pharmacy.BLL.DTOs.PageDto<Pharmacy.BLL.DTOs.ProductRequestDto>
+@{
+    ViewData["Title"] = Ui.T("طلبات المنتجات", "Product requests");
+}
+<section class="section-heading"><h1>@ViewData["Title"]</h1><form method="get"><select name="status" class="form-select d-inline-block w-auto"><option value="">@Ui.T("كل الحالات", "All statuses")</option><option value="Pending">@Ui.T("قيد الانتظار", "Pending")</option><option value="Approved">@Ui.T("مقبول", "Approved")</option><option value="Rejected">@Ui.T("مرفوض", "Rejected")</option></select><button class="btn btn-outline-primary">@Ui.T("تصفية", "Filter")</button></form></section>
+@if (Model.Items.Count == 0)
+{
+    <div class="empty"><h2>@Ui.T("لا توجد طلبات", "No requests")</h2></div>
+}
+@foreach (var request in Model.Items)
+{
+    <article class="panel section">
+        <span class="status-pill" data-status="@request.Status">@Ui.Status(request.Status)</span>
+        <h2>@request.Description</h2>
+        <p>@Ui.T("رقم الطلب", "Order") #@request.OrderId · @request.CreatedAt.ToLocalTime().ToString("g")</p>
+        @if (request.ReviewedAt.HasValue)
+        {
+            <p>@Ui.T("تمت المراجعة", "Reviewed") @request.ReviewedAt.Value.ToLocalTime().ToString("g") — @request.ReviewNotes</p>
+        }
+        @foreach (var image in request.Images)
+        {
+            <a class="btn btn-sm btn-outline-primary me-2" href="/OrderImages/Request?requestId=@request.Id&amp;imageId=@image.Id">@Ui.T("عرض صورة", "View image")</a>
+        }
+        @if (request.Status == ProductRequestStatus.Pending)
+        {
+            <form method="post" asp-action="Review" class="mt-3">
+                <input type="hidden" name="requestId" value="@request.Id" />
+                <label for="notes-@request.Id">@Ui.T("ملاحظات", "Notes")</label>
+                <textarea id="notes-@request.Id" name="notes" maxlength="1000" class="form-control" rows="2"></textarea>
+                <button name="decision" value="Approved" class="btn btn-primary mt-2">@Ui.T("اعتماد الطلب", "Approve request")</button>
+                <button name="decision" value="Rejected" class="btn btn-outline-danger mt-2">@Ui.T("رفض الطلب", "Reject request")</button>
+            </form>
+        }
+    </article>
+} *@
+
+
+@model Pharmacy.BLL.DTOs.PageDto<Pharmacy.BLL.DTOs.StaffProductRequestDto>
+@using Pharmacy.DAL.Enums
+@{
+    ViewData["Title"] = Ui.T("طلبات المنتجات", "Product requests");
+    var area = (string?)ViewContext.RouteData.Values["area"] ?? "Admin";
+    var status = ViewData["Status"] as ProductRequestStatus?;
+    var pages = Math.Max(1, (int)Math.Ceiling(Model.Total / (double)Model.PageSize));
+}
+<section class="section-heading">
+    <h1>@ViewData["Title"]</h1>
+    <form method="get"><select name="status" class="form-select d-inline-block w-auto"><option value="">@Ui.T("كل الحالات", "All statuses")</option><option value="Pending" selected="@(status == ProductRequestStatus.Pending)">@Ui.T("قيد الانتظار", "Pending")</option><option value="Approved" selected="@(status == ProductRequestStatus.Approved)">@Ui.T("مقبول", "Approved")</option><option value="Rejected" selected="@(status == ProductRequestStatus.Rejected)">@Ui.T("مرفوض", "Rejected")</option></select><button class="btn btn-outline-primary">@Ui.T("تصفية", "Filter")</button></form>
+</section>
+
+@if (Model.Items.Count == 0)
+{
+    <div class="empty"><h2>@Ui.T("لا توجد طلبات", "No requests")</h2></div>
+}
+@foreach (var item in Model.Items)
+{
+    var request = item.Request;
+    <article class="panel section">
+        <span class="status-pill" data-status="@request.Status">@Ui.Status(request.Status)</span>
+        <h2><a asp-area="@area" asp-controller="ProductRequests" asp-action="Details" asp-route-id="@request.Id">@request.Description</a></h2>
+        <p>
+            @(item.CustomerName ?? Ui.T("غير معروف", "Unknown customer"))@if (!string.IsNullOrWhiteSpace(item.CustomerPhone)){
+            <text> · <bdi>@item.CustomerPhone</bdi></text>
+        }
+        · @request.CreatedAt.ToLocalTime().ToString("g")@if (request.OrderId.HasValue){
+        <text> · @Ui.T("طلب", "Order") #@request.OrderId</text>
+    }
+</p>
+@if (request.ReviewedAt.HasValue)
+{
+    <p>@Ui.T("تمت المراجعة", "Reviewed") @request.ReviewedAt.Value.ToLocalTime().ToString("g") — @request.ReviewNotes</p>
+}
+<a class="btn btn-sm btn-outline-primary" asp-area="@area" asp-controller="ProductRequests" asp-action="Details" asp-route-id="@request.Id">@Ui.T("التفاصيل والمراجعة", "Details and review")</a>
+</article>
+}
+@if (pages > 1)
+{
+    <nav aria-label="@Ui.T("الصفحات", "Pages")" class="section">
+        @if (Model.Page > 1)
+        {
+            <a class="btn btn-outline-primary" href="?status=@status&amp;page=@(Model.Page - 1)">@Ui.T("السابق", "Previous")</a>
+        }
+        <span>@Model.Page / @pages</span>
+        @if (Model.Page < pages)
+        {
+            <a class="btn btn-outline-primary" href="?status=@status&amp;page=@(Model.Page + 1)">@Ui.T("التالي", "Next")</a>
+        }
+    </nav>
+}

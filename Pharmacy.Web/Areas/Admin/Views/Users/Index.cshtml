@@ -1,2 +1,41 @@
+@* @model UserListVm
+<h1>@Ui.UserRole(Model.Role)</h1><a class="btn btn-primary" href="/Admin/Users/Create">@Ui.T("إنشاء حساب موظف","Create staff account")</a><div class="panel table-responsive section"><table class="table"><thead><tr><th>@Ui.T("الاسم","Name")</th><th>@Ui.T("البريد","Email")</th><th>@Ui.T("الحالة","Status")</th><th></th></tr></thead><tbody>@foreach(var u in Model.Users){<tr><td>@u.FirstName @u.LastName</td><td><bdi>@u.Email</bdi></td><td>@Ui.T(u.IsActive?"نشط":"غير نشط",u.IsActive?"Active":"Inactive")</td><td><a href="/Admin/Users/Details/@u.Id">@Ui.T("التفاصيل","Details")</a></td></tr>}</tbody></table></div> *@
+
+
 @model UserListVm
-<h1>@Ui.UserRole(Model.Role)</h1><a class="btn btn-primary" href="/Admin/Users/Create">@Ui.T("إنشاء حساب موظف","Create staff account")</a><div class="panel table-responsive section"><table class="table"><thead><tr><th>@Ui.T("الاسم","Name")</th><th>@Ui.T("البريد","Email")</th><th>@Ui.T("الحالة","Status")</th><th></th></tr></thead><tbody>@foreach(var u in Model.Users){<tr><td>@u.FirstName @u.LastName</td><td><bdi>@u.Email</bdi></td><td>@Ui.T(u.IsActive?"نشط":"غير نشط",u.IsActive?"Active":"Inactive")</td><td><a href="/Admin/Users/Details/@u.Id">@Ui.T("التفاصيل","Details")</a></td></tr>}</tbody></table></div>
+<h1>@Ui.UserRole(Model.Role)</h1>
+<a class="btn btn-primary" href="/Admin/Users/Create">@Ui.T("إنشاء حساب موظف", "Create staff account")</a>
+<form method="get" asp-area="Admin" asp-controller="Users" asp-action="Index" class="section" role="search">
+    <input type="hidden" name="role" value="@Model.Role" />
+    <label>
+        @Ui.T("بحث بالاسم أو البريد أو الهاتف", "Search by name, email or phone")
+        <input type="search" name="q" value="@Model.Search" maxlength="100" class="form-control" />
+    </label>
+    <button class="btn btn-outline-primary mt-2">@Ui.T("بحث", "Search")</button>
+</form>
+<div class="panel table-responsive section">
+    <table class="table">
+        <thead><tr><th>@Ui.T("الاسم", "Name")</th><th>@Ui.T("البريد", "Email")</th><th>@Ui.T("الحالة", "Status")</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var u in Model.Users)
+            {
+                <tr><td>@u.FirstName @u.LastName</td><td><bdi>@u.Email</bdi></td><td>@Ui.T(u.IsActive ? "نشط" : "غير نشط", u.IsActive ? "Active" : "Inactive")</td><td><a href="/Admin/Users/Details/@u.Id">@Ui.T("التفاصيل", "Details")</a></td></tr>
+            }
+        </tbody>
+    </table>
+</div>
+@if (Model.TotalPages > 1)
+{
+    <nav aria-label="@Ui.T("الصفحات", "Pages")" class="section">
+        @if (Model.Page > 1)
+        {
+            <a class="btn btn-outline-primary" href="/Admin/Users?role=@Model.Role&q=@Uri.EscapeDataString(Model.Search ?? "")&page=@(Model.Page - 1)">@Ui.T("السابق", "Previous")</a>
+        }
+        <span>@Model.Page / @Model.TotalPages</span>
+        @if (Model.Page < Model.TotalPages)
+        {
+            <a class="btn btn-outline-primary" href="/Admin/Users?role=@Model.Role&q=@Uri.EscapeDataString(Model.Search ?? "")&page=@(Model.Page + 1)">@Ui.T("التالي", "Next")</a>
+        }
+    </nav>
+}
+

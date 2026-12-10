@@ -15,11 +15,11 @@ public sealed record OrderDto(long Id, Guid CustomerId, Guid? DriverId, string? 
     string? CancellationReason, Guid? ReviewedBy, DateTime? ReviewedAt, DateTime? ConfirmedAt, DateTime CreatedAt, DateTime UpdatedAt,
     IReadOnlyList<ImageDto> PrescriptionImages, IReadOnlyList<ProductRequestDto> Requests);
 public sealed record OrderFilterDto(OrderStatus? Status = null, OrderType? Type = null, Guid? CustomerId = null,
-    Guid? DriverId = null, int Page = 1, int PageSize = 20);
+    Guid? DriverId = null, int Page = 1, int PageSize = 20, string? Search = null);
 public sealed record ReviewItemInputDto(long? OriginalProductId, long ProductId, int Quantity, string? ReplacementReason);
 public sealed record ReviewOrderDto(int ZoneId, bool RemoveCoupon, bool CustomerConsentConfirmed, string? RequestReviewNotes, IReadOnlyList<ReviewItemInputDto> Lines);
 public sealed record ReviewLineDto(ProductDto Product, int Quantity, decimal LineTotal, string? ReplacementReason);
 public sealed record ReviewQuoteDto(IReadOnlyList<ReviewLineDto> Lines, decimal Subtotal, decimal CouponDiscount,
     decimal DeliveryFee, decimal Total, bool CancelRequired, IReadOnlyList<string> Errors);
-public sealed record OrderEditorDto(OrderDto Order, IReadOnlyList<ProductDto> Catalog, IReadOnlyList<DeliveryZoneDto> Zones);
+public sealed record OrderEditorDto(OrderDto Order, IReadOnlyList<ProductDto> Catalog, IReadOnlyList<DeliveryZoneDto> Zones, ReferenceDataDto? ReferenceData = null);
 public sealed record CompleteDeliveryDto(OrderStatus Outcome, bool Confirmed);

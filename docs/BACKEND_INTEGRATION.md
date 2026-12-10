@@ -1,22 +1,13 @@
 # Backend integration
 
-## Current boundary
+## Orders, OrderItems and PrescriptionImages
 
-DAL and MVC compatibility have been refactored; Pharmacy.BLL still has no real business/persistence implementation. MockPharmacy/IPharmacyUiService, DevelopmentUiStore, DevelopmentOrderWorkflows, DevelopmentUiImages and DevelopmentAccounts are integration seams. Development-only services remain gated by environment. Registered DbContext does not make UI operations persistent. Authentication is unchanged; see ../Pharmacy.Web/IDENTITY.md.
-
-The default MVC storefront and staff Areas retain the existing design, shared editor, RTL/LTR and Leaflet component. Read SERVICE_CONTRACTS.md for field mapping and WORKFLOWS.md for behavior.
-
-## Required backend work
-
-- Replace mock adapters with BLL services over current DAL. Derive ownership from authenticated Guid claims and enforce it for addresses, carts, wishlist, orders and requests.
-- Connect Identity managers/stores/token delivery. Exactly one role per user; public registration Customer-only. Identity membership tables do not enforce one role automatically. Disable historical accounts rather than delete.
-- Atomically validate and mutate transitions: approve PendingReview -> Preparing; active driver assignment plus OutForDelivery; Admin/Pharmacist/assigned Driver confirmation -> Delivered/Returned. Protect terminal states. Customer cancellation stops at preparation; Admin requires a reason.
-- Review current OrderItems in every order type with consent for additions, changes/removal/replacements, merged quantities, nullable maxima and current prices/availability. Lock values at preparation. No duplicate originals or staff cart.
-- Validate/private-store prescription and request images; image IDs long, one optional product image. Demo magic-byte/size checks are not production image decoding, scanning or storage. Define clinical dispensing eligibility before production without inventing removed product fields.
-- Validate mandatory coordinates/address lengths and capture shipping/zone snapshots. Staff correct supported ZoneId/snapshot fields; no LocationReviewed or invented zone-state enum.
-- Calculate server prices, coupon and fee; only order coupon discounts. Preserve unknown totals. Check order/usage coupon agreement and usage limits transactionally; reserve/use/release exactly once.
-- Preserve unique CheckoutKey/line/default-address constraints and transactions. No application row versions. Per-order mock locks are not database or multi-server concurrency protection.
-- Query Orders directly for driver queues, customer counts and Delivered-only sales. Do not restore removed SQL views/triggers, history, audit logs, manufacturers, inventory, product discounts or online payment.
+- Checkout uses the customer's database cart and saved delivery address. It snapshots shipping and product details, reserves an optional coupon, inserts the order and clears the cart in one transaction. The unique customer and checkout key pair makes a completed submission safe to retry.
+- Prescription checkout accepts one to five PNG or JPEG files up to 5 MB each. It checks the reported format against the decoded file and writes through private storage. SQL records and object keys are tied to the same order. A known pre-commit failure cleans up staged objects. If commit acknowledgement is lost, files are retained because the commit outcome may be unknown. A response-loading failure after commit leaves the order and images intact.
+- Customers can only query their own orders. Staff can search and filter paginated queues by status, order ID, shipping name or phone. Drivers only see assigned orders, with private attachments excluded. The image service checks active Identity membership, role and ownership before returning content.
+- Admin and Pharmacist share the editor for quoting, saving, approving and rejecting orders. Changes validate availability, quantity limits, customer consent and coupon eligibility. The database status guard serializes changes with cancellation and dispatch. Approval transitions a nonempty order to Preparing and locks the item and price snapshots.
+- Pricing uses current catalog prices during review, an order-level coupon and the active zone's fee. SQL computes line totals and the order total. For prescriptions and linked manual orders, amounts are unknown until staff review. The delivery-zone model has a flat fee and has no free-delivery threshold.
+- The checkout address forms now use the existing address contract. Order workflows also reuse the existing cart, reference data, Identity, coupon, dashboard, private image storage and delivery services. The standalone product-request workflow and the existing delivery-service implementation stay in place. All runtime order flows now use the same database-backed services.
 
 ## Migration and deployment
 
@@ -24,7 +15,7 @@ Read DATABASE_COMPATIBILITY.md and sql/SimplificationPreflight.sql. The migratio
 
 ## Verification
 
-Stop previews before building. Node tests cover maps, uploads and delivery confirmation. HTTP smoke suites cover storefront, Identity, all ordering paths, both staff editors and delivery roles. Use a fresh Development process for repeated seeded Identity tests. These verify mock behavior, not actual SQL persistence, production token delivery or database race guarantees.
+Stop previews before building. Node tests cover maps, uploads and delivery confirmation. HTTP smoke suites cover storefront, Identity, all ordering paths, both staff editors and delivery roles. Use a fresh Development process for repeated seeded Identity tests. Legacy database-free PowerShell smoke scripts describe retired fixture behavior. Use the SQL checks and real-account HTTP verification for the current integration. To exercise persistence, set PHARMACY_TEST_SQL to a test SQL Server connection with create-database permission and run `dotnet run --project tests/CompatibilityChecks -- --orders`. The suite creates and drops a uniquely named test database. Run the same project without arguments for the model and migration checks.
 
 
 ## Documentation precedence

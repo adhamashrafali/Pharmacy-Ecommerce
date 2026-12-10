@@ -1,65 +1,91 @@
+using System.Data;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Pharmacy.BLL.DTOs;
+using Pharmacy.BLL.Exceptions;
 using Pharmacy.BLL.Interfaces;
+using Pharmacy.BLL.Internal;
 using Pharmacy.DAL.Data;
 using Pharmacy.DAL.Entities;
-using Microsoft.AspNetCore.Identity;
 
 namespace Pharmacy.BLL.Services;
 
-public sealed class AddressService : IAddressService
+public sealed class AddressService(PharmacyDbContext db, UserManager<ApplicationUser> users) : IAddressService
 {
-    private readonly PharmacyDbContext _db;
-
-    public AddressService(PharmacyDbContext db)
+    public async Task<IReadOnlyList<AddressDto>> ListAsync(ActorDto actor, CancellationToken cancellationToken = default)
     {
-        _db = db;
+        await RequireCustomerAsync(actor, cancellationToken);
+        var rows = await Owned(actor).AsNoTracking().OrderByDescending(a => a.IsDefault)
+            .ThenBy(a => a.Id).ToListAsync(cancellationToken);
+        return rows.Select(IdentityMappings.ToAddressDto).ToList();
     }
 
-    public Task<IReadOnlyList<AddressDto>> ListAsync(ActorDto actor, CancellationToken cancellationToken = default)
+    public async Task<AddressDto> GetAsync(ActorDto actor, long id, CancellationToken cancellationToken = default)
     {
-        // TODO 1: Require active Customer; query Addresses owned by actor Guid and related DeliveryZone.
-        // TODO 2: Order default first and then stable ID; project full address fields and stored coordinates.
-        // Forward cancellationToken to all EF/IO operations; use BusinessException for expected failures.
-        throw new NotImplementedException("AddressService.ListAsync is not implemented.");
+        await RequireCustomerAsync(actor, cancellationToken);
+        return IdentityMappings.ToAddressDto(await FindAsync(Owned(actor).AsNoTracking(), id, cancellationToken));
     }
 
-    public Task<AddressDto> GetAsync(ActorDto actor, long id, CancellationToken cancellationToken = default)
+    public Task<AddressDto> CreateAsync(ActorDto actor, AddressInputDto input, CancellationToken cancellationToken = default) =>
+        SaveAsync(actor, null, input, cancellationToken);
+
+    public Task<AddressDto> UpdateAsync(ActorDto actor, long id, AddressInputDto input, CancellationToken cancellationToken = default) =>
+        SaveAsync(actor, id, input, cancellationToken);
+
+    private async Task<AddressDto> SaveAsync(ActorDto actor, long? id, AddressInputDto input, CancellationToken ct)
     {
-        // TODO 1: Require active Customer and valid long address ID.
-        // TODO 2: Query Address with CustomerId equal to actor Guid; raise NotFound for missing or another customer address.
-        // TODO 3: Return the complete AddressDto, including District/Landmark and actual coordinates.
-        // Forward cancellationToken to all EF/IO operations; use BusinessException for expected failures.
-        throw new NotImplementedException("AddressService.GetAsync is not implemented.");
+        await RequireCustomerAsync(actor, ct);
+        if (input.Latitude is not (>= -90 and <= 90) || input.Longitude is not (>= -180 and <= 180))
+            throw OrderService.Invalid("Select a valid delivery location on the map.", "Latitude");
+
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        if (!await db.DeliveryZones.AnyAsync(z => z.Id == input.ZoneId && z.IsActive, ct))
+            throw OrderService.Invalid("Select an active delivery zone.", "ZoneId");
+        var address = id.HasValue ? await FindAsync(Owned(actor), id.Value, ct) : new Address { CustomerId = actor.UserId };
+        address.ZoneId = input.ZoneId;
+        address.Label = Text(input.Label, 80, "Label", true)!;
+        address.Governorate = Text(input.Governorate, 100, "Governorate", true)!;
+        address.City = Text(input.City, 100, "City", true)!;
+        address.District = Text(input.District, 100, "District");
+        address.Street = Text(input.Street, 200, "Street", true)!;
+        address.BuildingNumber = Text(input.BuildingNumber, 30, "BuildingNumber", true)!;
+        address.Floor = Text(input.Floor, 20, "Floor");
+        address.Apartment = Text(input.Apartment, 30, "Apartment");
+        address.Landmark = Text(input.Landmark, 200, "Landmark");
+        address.Directions = Text(input.Directions, 500, "Directions");
+        address.Latitude = Math.Round(input.Latitude.Value, 6);
+        address.Longitude = Math.Round(input.Longitude.Value, 6);
+        if (input.IsDefault)
+            await Owned(actor).Where(a => a.IsDefault && a.Id != address.Id)
+                .ExecuteUpdateAsync(update => update.SetProperty(a => a.IsDefault, false), ct);
+        address.IsDefault = input.IsDefault;
+        if (!id.HasValue) db.Addresses.Add(address);
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return IdentityMappings.ToAddressDto(address);
     }
 
-    public Task<AddressDto> CreateAsync(ActorDto actor, AddressInputDto input, CancellationToken cancellationToken = default)
+    public async Task DeleteAsync(ActorDto actor, long id, CancellationToken cancellationToken = default)
     {
-        // TODO 1: Require active Customer; validate all DAL lengths, required coordinate pair and ranges -90..90/-180..180; never substitute Cairo.
-        // TODO 2: Validate active DeliveryZone; create Address with actor Guid and generated long ID.
-        // TODO 3: Round coordinates to six decimals; preserve editable details including District/Landmark.
-        // TODO 4: If default, clear prior owned default in the same transaction; respect the filtered unique index.
-        // TODO 5: Save and return AddressDto; existing Order shipping snapshots must not change.
-        // Forward cancellationToken to all EF/IO operations; use BusinessException for expected failures.
-        throw new NotImplementedException("AddressService.CreateAsync is not implemented.");
+        await RequireCustomerAsync(actor, cancellationToken);
+        db.Addresses.Remove(await FindAsync(Owned(actor), id, cancellationToken));
+        await db.SaveChangesAsync(cancellationToken);
     }
 
-    public Task<AddressDto> UpdateAsync(ActorDto actor, long id, AddressInputDto input, CancellationToken cancellationToken = default)
-    {
-        // TODO 1: Require active Customer; validate all DAL lengths, required coordinate pair and ranges -90..90/-180..180; never substitute Cairo.
-        // TODO 2: Validate active DeliveryZone; load only the owned Address or raise NotFound.
-        // TODO 3: Round coordinates to six decimals; preserve editable details including District/Landmark.
-        // TODO 4: If default, clear prior owned default in the same transaction; respect the filtered unique index.
-        // TODO 5: Save and return AddressDto; existing Order shipping snapshots must not change.
-        // Forward cancellationToken to all EF/IO operations; use BusinessException for expected failures.
-        throw new NotImplementedException("AddressService.UpdateAsync is not implemented.");
-    }
+    private IQueryable<Address> Owned(ActorDto actor) => db.Addresses.Where(a => a.CustomerId == actor.UserId);
 
-    public Task DeleteAsync(ActorDto actor, long id, CancellationToken cancellationToken = default)
+    private Task<ApplicationUser> RequireCustomerAsync(ActorDto actor, CancellationToken ct) =>
+        OrderService.RequireAsync(users, actor, [AppRoles.Customer], ct);
+
+    private static async Task<Address> FindAsync(IQueryable<Address> addresses, long id, CancellationToken ct) =>
+        await addresses.SingleOrDefaultAsync(a => a.Id == id, ct) ??
+        throw new BusinessException(BusinessError.NotFound, "Address not found.", "العنوان غير موجود.");
+
+    private static string? Text(string? value, int max, string field, bool required = false)
     {
-        // TODO 1: Require active Customer; query Address by id and owner, otherwise NotFound.
-        // TODO 2: Remove only the owned Address, leaving historical Order shipping snapshots unchanged.
-        // TODO 3: Save atomically; handle actual FK/default-address policy failures as business errors.
-        // Forward cancellationToken to all EF/IO operations; use BusinessException for expected failures.
-        throw new NotImplementedException("AddressService.DeleteAsync is not implemented.");
+        value = value?.Trim();
+        if (value?.Length > max || required && string.IsNullOrEmpty(value))
+            throw OrderService.Invalid("Check the address fields and their lengths.", field);
+        return string.IsNullOrEmpty(value) ? null : value;
     }
 }

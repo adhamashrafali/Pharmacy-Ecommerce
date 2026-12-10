@@ -1,21 +1,30 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Pharmacy.BLL.Exceptions;
+using Pharmacy.BLL.Interfaces;
 using Pharmacy.DAL.Entities;
 using Pharmacy.DAL.Enums;
 using Pharmacy.Web.Models;
 using Pharmacy.Web.Services;
-using System.Security.Claims;
-namespace Pharmacy.Web.Areas.Pharmacist.Controllers;
-[Area("Pharmacist"),Authorize(Roles=AppRoles.Pharmacist),AutoValidateAntiforgeryToken]
-public sealed class DashboardController(IPharmacyUiService service,DevelopmentOrderWorkflows workflow):Pharmacy.Web.Controllers.OrderEditorControllerBase(service,workflow)
-{
-    public IActionResult Index()=>View(new DashboardVm(AppRoles.Pharmacist,UiService.State.Orders.ToList(),UiService.State.Products,UiService.State.Requests));
-    public IActionResult Order(long id)
-    {
-        var order=UiService.State.Orders.FirstOrDefault(o=>o.Id==id);
-        if(order==null)return NotFound();
-        ViewData["StaffRole"]=AppRoles.Pharmacist; ViewData["DriverDelivery"]=false;
-        return View("~/Views/Account/Order.cshtml",order);
-    }
-}
 
+namespace Pharmacy.Web.Areas.Pharmacist.Controllers;
+
+[Area("Pharmacist"), Authorize(Roles = AppRoles.Pharmacist), AutoValidateAntiforgeryToken]
+public sealed class DashboardController(IOrderService orders, IOrderReviewService reviews,
+    IDriverDirectory drivers, IDashboardService dashboard)
+    : Pharmacy.Web.Controllers.OrderEditorControllerBase(orders, reviews, drivers)
+{
+    public async Task<IActionResult> Index(CancellationToken cancellationToken, OrderStatus? status = null, string? search = null, int page = 1)
+    {
+        if (!ModelState.IsValid) return BadRequest();
+        try
+        {
+            return View(new DashboardVm(AppRoles.Pharmacist, await ListOrdersAsync(status, search, page, cancellationToken),
+                await dashboard.GetAsync(User.ToActor(), cancellationToken)));
+        }
+        catch (BusinessException ex) { return OrderViews.Error(this, ex); }
+    }
+
+    public Task<IActionResult> Order(long id, CancellationToken cancellationToken) =>
+        ShowOrderAsync(id, AppRoles.Pharmacist, cancellationToken);
+}

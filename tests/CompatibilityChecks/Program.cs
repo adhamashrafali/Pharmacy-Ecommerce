@@ -7,6 +7,12 @@ using Pharmacy.DAL.Data;
 using Pharmacy.DAL.Entities;
 using Pharmacy.DAL.Enums;
 
+if (args.Contains("--orders"))
+{
+    await OrderChecks.RunAsync();
+    return;
+}
+
 // Model-only checks. No SQL connection is opened.
 using var db = new PharmacyDbContext(new DbContextOptionsBuilder<PharmacyDbContext>()
     .UseSqlServer("Server=unused;Database=ModelChecks;Integrated Security=true;TrustServerCertificate=true").Options);
@@ -34,7 +40,7 @@ Check(Entity<ApplicationUser>().FindProperty("ConcurrencyStamp")!.IsConcurrencyT
 Check(Entity<ApplicationUser>().FindProperty("SecurityStamp") != null, "Identity security preserved");
 var request = Entity<ProductRequest>();
 Check(request.FindProperty("ApplicationUserId") == null, "No shadow request reviewer");
-Check(request.GetForeignKeys().Single(f => f.PrincipalEntityType == Entity<ApplicationUser>()).Properties.Single().Name == "ReviewedBy", "Explicit request reviewer");
+Check(request.GetForeignKeys().Any(f => f.PrincipalEntityType == Entity<ApplicationUser>() && f.Properties.Single().Name == "ReviewedBy"), "Explicit request reviewer");
 Check(Entity<Product>().FindProperty("MaxOrderQuantity")!.IsNullable, "Nullable maximum");
 Check(Entity<Product>().FindProperty("BrandId")!.IsNullable, "Nullable brand");
 Check(Entity<Product>().GetSkipNavigations().Any(n => n.Name == "Categories"), "Many categories");

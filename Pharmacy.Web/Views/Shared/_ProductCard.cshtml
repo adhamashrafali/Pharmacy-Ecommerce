@@ -1,8 +1,9 @@
-﻿@model ProductVm
-@{ var brand = string.IsNullOrWhiteSpace(Model.BrandName) ? Pharmacy.BrandName(Model.BrandId) : Model.BrandName; }
+@inject StorefrontNavigation Navigation
+@model ProductVm
+@{ var saved = (await Navigation.SavedProductsAsync(User, Context.RequestAborted)).Contains(Model.Id);  var brand = Model.BrandName; }
 <article class="product-card">
 <div class="product-flags">
-<form method="post" asp-area="" asp-controller="Store" asp-action="Wish"><input name="id" value="@Model.Id" type="hidden" /><input name="returnUrl" value="@(Context.Request.Path+Context.Request.QueryString)" type="hidden" /><button class="heart" aria-label="@Ui.T("حفظ للمفضلة","Toggle wishlist")" aria-pressed="@(Pharmacy.State.Wishlist.Contains(Model.Id) ? "true":"false")">@(Pharmacy.State.Wishlist.Contains(Model.Id) ? "♥":"♡")</button></form></div>
+<form method="post" asp-area="" asp-controller="Store" asp-action="Wish"><input name="id" value="@Model.Id" type="hidden" /><input name="returnUrl" value="@(Context.Request.Path+Context.Request.QueryString)" type="hidden" /><button class="heart" aria-label="@Ui.T("حفظ للمفضلة","Toggle wishlist")" aria-pressed="@(saved ? "true":"false")">@(saved ? "♥":"♡")</button></form></div>
 <a class="product-link" href="/Store/Details/@Model.Id"><partial name="_ProductArt" model="Model" /><small>@brand</small><h3>@Ui.T(Model.NameAr,Model.NameEn)</h3></a>
 <p class="product-meta">@Model.Pack · @Ui.T("عناية يومية","Everyday care")</p>
 <div class="price"><strong>@Ui.Money(Model.Price)</strong></div>

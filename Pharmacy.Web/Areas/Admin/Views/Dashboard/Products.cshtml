@@ -1,4 +1,4 @@
-﻿@model List<ProductVm>
+@model List<ProductVm>
 @{ViewData["Title"]=Ui.T("إدارة المنتجات","Manage products"); var brandNames = ViewBag.BrandNames as IDictionary<int,string> ?? new Dictionary<int,string>(); string BrandName(int? id)=> id.HasValue && brandNames.TryGetValue(id.Value,out var n) ? n : "—"; }
 <div class="section-heading"><h1>@ViewData["Title"]</h1><a class="btn btn-primary" href="/Admin/Dashboard/Product">@Ui.T("➕ إضافة منتج","➕ Add product")</a></div>
 @if(TempData["Message"]!=null){<div class="alert alert-success">@TempData["Message"]</div>}
@@ -8,3 +8,18 @@
 <tr><td><strong>@Ui.T(p.NameAr,p.NameEn)</strong><small class="d-block">@BrandName(p.BrandId)</small></td><td>@Ui.Money(p.Price)</td><td>@Ui.T(p.IsAvailable?"نعم":"لا",p.IsAvailable?"Yes":"No")</td><td>@Ui.T(p.IsActive?"نعم":"لا",p.IsActive?"Yes":"No")</td><td><a href="/Admin/Dashboard/Product/@p.Id">@Ui.T("تعديل","Edit")</a></td></tr>
 }
 </tbody></table></div>
+
+@{ var page = ViewBag.Page as int? ?? 1; }
+@if (page > 1 || ViewBag.HasNext is true)
+{
+    <nav class="pagination-row" aria-label="@Ui.T("صفحات المنتجات", "Product pages")">
+        @if (page > 1)
+        {
+            <a asp-action="Products" asp-route-page="@(page - 1)">@Ui.T("السابق", "Previous")</a>
+        }
+        @if (ViewBag.HasNext is true)
+        {
+            <a asp-action="Products" asp-route-page="@(page + 1)">@Ui.T("التالي", "Next")</a>
+        }
+    </nav>
+}

@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.Extensions.Options;
@@ -41,7 +41,6 @@ public sealed class RequireVerifiedPhoneAttribute : ActionFilterAttribute
     private static async Task<bool> IsVerifiedAsync(IServiceProvider services, System.Security.Claims.ClaimsPrincipal user, CancellationToken ct)
     {
         var actor = user.ToActor();
-        if (services.GetService<DevelopmentAccounts>() is { } demo) return demo.Find(actor.UserId)?.PhoneNumberConfirmed == true;
         try { return await services.GetRequiredService<BllAuthenticationService>().IsPhoneVerifiedAsync(actor, ct); }
         catch (BusinessException) { return false; }
     }

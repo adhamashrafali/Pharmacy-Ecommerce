@@ -20,3 +20,19 @@ Homepage was measured at 1920, 1440, 1280, 1024, 768 and 390px in English LTR an
 ## Limits
 
 Migration SQL was generated and reviewed, not executed against SQL Server. The generated review script requires SQLCMD error-stop mode. Live data/dependency validation, a restored-backup migration rehearsal, production image decoding/storage, real Identity delivery and BLL transactional/concurrency tests remain backend/deployment work. EF tooling locally reports 10.0.12 versus runtime 10.0.15; model generation and snapshot checks succeeded. EF also reports the existing ProductRequestStatus default/sentinel warning: CLR zero inserts use the Pending database default; callers should explicitly assign valid enum values.
+
+## SQL-backed orders verification
+
+- Full solution build completed with zero errors. NuGet reported four existing Identity advisory warnings.
+- The SQL Server order checks passed 52 assertions, including checkout, coupon reservation and release, ownership, review, delivery, file cleanup after failed writes and preservation of committed images after a response-load failure.
+- A real-account MVC smoke run passed 17 assertions against a disposable SQL Server database with private file storage. It covered a saved address, normal checkout, prescription upload, image access, pharmacist approval, driver assignment and delivery.
+- The existing model and migration checker passed 101 assertions. The upload, map and delivery JavaScript suites passed 18 tests.
+- The existing database-free editor, workflow, delivery, compatibility, storefront and Identity smoke suites passed. The legacy checkout suites ran with the phone requirement disabled for their unverified demo customer. The real-account MVC smoke and the Identity smoke ran with phone verification required.
+
+## Database-only MVC integration verification
+
+- The solution restored and built with zero errors. The runtime mock classes and registrations were removed.
+- The SQL Server suite passed 56 assertions, including persistent wishlist toggles and customer isolation. Model and migration compatibility passed 101 checks. The JavaScript suites passed 18 tests.
+- A disposable SQL Server MVC run passed 40 assertions across authentication, storefront, wishlist, orders, private images, requests, dashboard reports and delivery. Admin catalog, reference data, coupon and staff forms also created their test records through MVC.
+- After restarting with database account seeding disabled, 16 MVC assertions verified saved accounts, product and report data, orders, wishlist, address and private image files. The unconfigured SMS provider returned a delivery error.
+- Existing PowerShell suites tied to mock fixture IDs and the development outbox were preserved. The SQL-backed HTTP run replaced them for this verification. No application migrations were applied.

@@ -8,11 +8,10 @@ using System.Security.Claims;
 
 namespace Pharmacy.Web.Controllers
 {
-    public class HomeController(Pharmacy.Web.Services.IPharmacyUiService service, ICatalogService catalog, IReferenceDataService referenceData, Pharmacy.Web.Services.DevelopmentAccounts? demoAccounts = null) : Controller
+    public class HomeController(ICatalogService catalog, IReferenceDataService referenceData) : Controller
     {
         public async Task<IActionResult> Index(CancellationToken cancellationToken)
         {
-            if (demoAccounts is not null) return View(service.State.Products.Where(p => p.IsActive).Take(4).ToList());
 
             try
             {
@@ -35,13 +34,13 @@ namespace Pharmacy.Web.Controllers
                     MaxOrderQuantity = dto.MaxOrderQuantity,
                     IsActive = dto.IsActive,
                     IsAvailable = dto.IsAvailable,
-                    Image = dto.Image == null ? null : new UploadPreviewVm { Id = dto.Image.Id, Name = dto.Image.DisplayName, ContentType = "image/*" }
+                    Image = dto.Image == null ? null : new UploadPreviewVm { Id = dto.Image.Id, Name = dto.Image.DisplayName }
                 }).ToList();
                 return View(products);
             }
             catch (BusinessException)
             {
-                return View(service.State.Products.Where(p => p.IsActive).Take(4).ToList());
+                return View("Error", new ErrorViewModel { RequestId = HttpContext.TraceIdentifier });
             }
         }
 

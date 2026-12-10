@@ -1,0 +1,44 @@
+@model ReportsVm
+@{ ViewData["Title"] = Ui.T("التقارير", "Reports"); }
+<h1>@ViewData["Title"]</h1>
+<form method="get" asp-action="Reports" class="panel section">
+    <div class="form-grid">
+        <div><label asp-for="From">@Ui.T("من تاريخ (UTC)", "From date (UTC)")</label><input asp-for="From" type="date" class="form-control" /></div>
+        <div><label asp-for="To">@Ui.T("إلى تاريخ (UTC)", "Through date (UTC)")</label><input asp-for="To" type="date" class="form-control" /></div>
+        <div><label asp-for="Type">@Ui.T("نوع الطلب", "Order type")</label><select asp-for="Type" class="form-select">
+            <option value="">@Ui.T("الكل", "All")</option>
+            @foreach (var type in Enum.GetValues<OrderType>())
+            {
+                <option value="@type">@Ui.Label(type)</option>
+            }
+        </select></div>
+    </div>
+    @if (Model.DriverId.HasValue) { <input asp-for="DriverId" type="hidden" /> }
+    <button class="btn btn-primary mt-2">@Ui.T("عرض التقرير", "Apply filters")</button>
+</form>
+<div class="stats-grid">
+    <div class="panel"><small>@Ui.T("المبيعات المكتملة", "Completed sales")</small><strong>@Ui.Money(Model.Sales.CompletedSales)</strong></div>
+    <div class="panel"><small>@Ui.T("تم التوصيل", "Delivered")</small><strong>@Model.Delivery.Delivered</strong></div>
+    <div class="panel"><small>@Ui.T("خرج للتوصيل", "Out for delivery")</small><strong>@Model.Delivery.OutForDelivery</strong></div>
+    <div class="panel"><small>@Ui.T("مرتجع", "Returned")</small><strong>@Model.Delivery.Returned</strong></div>
+    <div class="panel"><small>@Ui.T("ملغى", "Cancelled")</small><strong>@Model.Delivery.Cancelled</strong></div>
+</div>
+<section class="panel section">
+    <h2>@Ui.T("المبيعات اليومية", "Daily sales")</h2>
+    @if (Model.Sales.Periods.Count == 0)
+    {
+        <p>@Ui.T("لا توجد طلبات مكتملة لهذه الفترة.", "No completed orders in this period.")</p>
+    }
+    else
+    {
+        <table class="table">
+            <thead><tr><th>@Ui.T("التاريخ", "Date")</th><th>@Ui.T("الطلبات", "Orders")</th><th>@Ui.T("الإجمالي", "Total")</th></tr></thead>
+            <tbody>
+                @foreach (var row in Model.Sales.Periods)
+                {
+                    <tr><td>@row.DateUtc.ToString("yyyy-MM-dd")</td><td>@row.DeliveredOrders</td><td>@Ui.Money(row.Total)</td></tr>
+                }
+            </tbody>
+        </table>
+    }
+</section>

@@ -1,4 +1,4 @@
-﻿using System.Text.RegularExpressions;
+using System.Text.RegularExpressions;
 using Pharmacy.BLL.Interfaces;
 
 namespace Pharmacy.Web.Services;
@@ -20,9 +20,24 @@ public sealed class PhysicalPrivateImageStorage : IPrivateImageStorage
     {
         if (content.Length is 0 or > 5 * 1024 * 1024 || extension is not ("png" or "jpg")) throw new InvalidDataException("Invalid image payload.");
         var key = $"{Guid.NewGuid():N}.{extension}";
-        await using var stream = new FileStream(Resolve(key), FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous | FileOptions.WriteThrough);
-        await stream.WriteAsync(content, cancellationToken);
-        await stream.FlushAsync(cancellationToken);
+        var path = Resolve(key);
+        var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920,
+            FileOptions.Asynchronous | FileOptions.WriteThrough);
+        try
+        {
+            await using (stream)
+            {
+                await stream.WriteAsync(content, cancellationToken);
+                await stream.FlushAsync(cancellationToken);
+            }
+        }
+        catch
+        {
+            try { File.Delete(path); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            throw;
+        }
         return key;
     }
 

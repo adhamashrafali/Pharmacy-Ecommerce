@@ -1,44 +1,16 @@
-@* @model OrderVm
-@inject IServiceProvider Services
-@{
-var staff=User.IsInRole("Admin")||User.IsInRole("Pharmacist");
-var accounts=Services.GetService<DevelopmentAccounts>();
-var assigned=Model.DriverId.HasValue?accounts?.Find(Model.DriverId.Value):null;
-}
-@if(assigned!=null){<p><strong>@Ui.T("السائق","Assigned driver"):</strong> @assigned.FirstName @assigned.LastName</p>}
-@if(staff && Model.Status==OrderStatus.Preparing){
-var drivers=accounts?.List("Driver").Where(d=>d.IsActive).ToList()??[];
-<form method="post" asp-area="" asp-controller="Delivery" asp-action="Assign" data-driver-assignment class="section">
-<input name="id" value="@Model.Id" type="hidden" />
-<label>@Ui.T("بحث عن سائق","Search drivers")<input type="search" class="form-control" data-driver-search placeholder="@Ui.T("الاسم أو الهاتف","Name or phone")" /></label>
-<label>@Ui.T("اختر السائق","Select driver")<select name="driverId" class="form-select" required><option value="">@Ui.T("اختر سائقاً نشطاً","Select an active driver")</option>@foreach(var driver in drivers){<option value="@driver.Id">@driver.FirstName @driver.LastName · @driver.PhoneNumber</option>}</select></label>
-<button class="btn btn-primary mt-2" disabled="@(drivers.Count==0)">@Ui.T("إسناد للسائق","Assign Driver")</button>
-</form>}
-@if(Model.Status==OrderStatus.OutForDelivery && (staff || (User.IsInRole("Driver")&&Model.DriverId.ToString()==User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value))){
-<form method="post" asp-area="" asp-controller="Delivery" asp-action="Complete" data-delivery-confirm="@Ui.T("تأكيد تسليم الطلب وتحصيل المبلغ؟ لا يمكن تغيير الحالة بعدها.","Confirm delivery and cash collection? This status cannot be changed afterward.")">
-<input name="id" value="@Model.Id" type="hidden" /><input name="confirmed" value="true" type="hidden" />
-<button class="btn btn-primary" disabled data-confirm-button>@Ui.T("تم التسليم","Mark as Delivered")</button><noscript>@Ui.T("فعّل JavaScript لتأكيد التسليم.","Enable JavaScript to confirm delivery.")</noscript>
-</form>
-<form method="post" asp-area="" asp-controller="Delivery" asp-action="Complete" data-delivery-confirm="@Ui.T("تأكيد إرجاع الطلب؟ لا يمكن تغيير الحالة بعدها.","Confirm this order was returned? This status cannot be changed afterward.")" class="mt-2">
-<input name="id" value="@Model.Id" type="hidden" /><input name="confirmed" value="true" type="hidden" /><input name="outcome" value="@OrderStatus.Returned" type="hidden" />
-<button class="btn btn-outline-danger" disabled data-confirm-button>@Ui.T("مرتجع","Mark as Returned")</button>
-</form>
-} *@
-
-
 @model OrderVm
 @inject Pharmacy.Web.Services.IDriverDirectory Drivers
 @{
     var staff = User.IsInRole("Admin") || User.IsInRole("Pharmacist");
-    var assigned = Model.DriverId.HasValue ? await Drivers.FindAsync(User, Model.DriverId.Value) : null;
+    var driverName = Model.DriverName;
 }
-@if (assigned != null)
+@if (driverName is not null)
 {
-    <p><strong>@Ui.T("السائق", "Assigned driver"):</strong> @assigned.FirstName @assigned.LastName</p>
+    <p><strong>@Ui.T("السائق", "Assigned driver"):</strong> @driverName</p>
 }
 @if (staff && Model.Status == OrderStatus.Preparing)
 {
-    var drivers = await Drivers.ActiveDriversAsync(User);
+    var drivers = ViewData["OrderDrivers"] as IReadOnlyList<UserSummaryVm> ?? await Drivers.ActiveDriversAsync(User, Context.RequestAborted);
     <form method="post" asp-area="" asp-controller="Delivery" asp-action="Assign" data-driver-assignment class="section">
         <input name="id" value="@Model.Id" type="hidden" />
         <label>@Ui.T("بحث عن سائق", "Search drivers")<input type="search" class="form-control" data-driver-search placeholder="@Ui.T("الاسم أو الهاتف", "Name or phone")" /></label>
@@ -60,4 +32,3 @@ var drivers=accounts?.List("Driver").Where(d=>d.IsActive).ToList()??[];
         <button class="btn btn-outline-danger" disabled data-confirm-button>@Ui.T("مرتجع", "Mark as Returned")</button>
     </form>
 }
-

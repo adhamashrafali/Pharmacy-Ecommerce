@@ -19,7 +19,8 @@ public static class DependencyInjection
         services.AddScoped<IOrderService, OrderService>();
         services.AddScoped<IOrderReviewService, OrderReviewService>();
         services.AddScoped<IDeliveryService, DeliveryService>();
-        services.AddScoped<IImageService, ImageService>();
+        services.AddScoped<ImageService>();
+        services.AddScoped<IImageService>(sp => sp.GetRequiredService<ImageService>());
         services.AddScoped<IProductRequestService, ProductRequestService>();
         services.AddScoped<IDashboardService, DashboardService>();
         services.AddScoped<IReportService, ReportService>();

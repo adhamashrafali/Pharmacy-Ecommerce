@@ -13,7 +13,15 @@ public sealed class DevelopmentAccounts
     public static readonly Guid DriverId = Guid.Parse("10000000-0000-0000-0000-000000000004");
     private readonly object gate = new();
     private readonly Dictionary<Guid, (ApplicationUser User, string Role)> users = [];
-    private readonly Dictionary<(Guid, string), (string Token, DateTime Expires)> tokens = [];
+    private sealed class IssuedToken(string token, DateTime expires, DateTime sentAt)
+    {
+        public string Token = token;
+        public DateTime Expires = expires;
+        public DateTime SentAt = sentAt;
+        public int FailedAttempts;
+    }
+    private readonly Dictionary<(Guid, string), IssuedToken> tokens = [];
+
     private readonly PasswordHasher<ApplicationUser> hasher = new();
     public DevelopmentAccounts(IHostEnvironment environment)
     {
@@ -65,18 +73,40 @@ public sealed class DevelopmentAccounts
     public bool SetActive(Guid id,bool active) { lock(gate){if(!users.TryGetValue(id,out var e)||e.Role==AppRoles.Admin)return false;e.User.IsActive=active;e.User.SecurityStamp=Guid.NewGuid().ToString();RevokeTokens(e.User.Id);return true;} }
     public string? Issue(Guid id,string purpose)
     {
-        lock(gate){if(!users.TryGetValue(id,out var e)||!e.User.IsActive)return null;var token=purpose=="phone"?RandomNumberGenerator.GetInt32(100000,1000000).ToString():Convert.ToHexString(RandomNumberGenerator.GetBytes(32));tokens[(id,purpose)]=(token,DateTime.UtcNow.AddMinutes(10));return token;}
+        lock (gate)
+        {
+            if (!users.TryGetValue(id, out var e) || !e.User.IsActive) return null;
+            var now = DateTime.UtcNow;
+            if (purpose == "phone" && tokens.TryGetValue((id, purpose), out var prior) && now - prior.SentAt < TimeSpan.FromSeconds(60)) return null;
+            var token = purpose == "phone" ? RandomNumberGenerator.GetInt32(100000, 1000000).ToString() : Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+            tokens[(id, purpose)] = new IssuedToken(token, now.Add(purpose == "phone" ? TimeSpan.FromMinutes(5) : TimeSpan.FromMinutes(10)), now);
+            return token;
+        }
     }
     public bool Reset(Guid id,string token,string password)
     {
         lock(gate){if(!Consume(id,"reset",token)||!users.TryGetValue(id,out var e)||!e.User.IsActive)return false;SetPassword(e.User,password);return true;}
     }
-    private bool Consume(Guid id,string purpose,string token) => tokens.Remove((id,purpose),out var issued)&&issued.Expires>DateTime.UtcNow&&issued.Token==token;
+    private bool Consume(Guid id, string purpose, string token)
+    {
+        if (!tokens.TryGetValue((id, purpose), out var issued) || issued.Expires <= DateTime.UtcNow) return false;
+        if (!CryptographicOperations.FixedTimeEquals(System.Text.Encoding.UTF8.GetBytes(issued.Token), System.Text.Encoding.UTF8.GetBytes(token))) return false;
+        tokens.Remove((id, purpose)); return true;
+    }
     private void RevokeTokens(Guid id){foreach(var key in tokens.Keys.Where(k=>k.Item1==id).ToList())tokens.Remove(key);}
     private void SetPassword(ApplicationUser user,string password){RevokeTokens(user.Id);user.PasswordHash=hasher.HashPassword(user,password);user.SecurityStamp=Guid.NewGuid().ToString();user.AccessFailedCount=0;user.LockoutEnd=null;}
     public bool Change(Guid id,string current,string password)
     {
         lock(gate){if(!users.TryGetValue(id,out var e)||hasher.VerifyHashedPassword(e.User,e.User.PasswordHash!,current)==PasswordVerificationResult.Failed)return false;SetPassword(e.User,password);return true;}
     }
-    public bool VerifyPhone(Guid id,string code) { lock(gate){if(!Consume(id,"phone",code)||!users.TryGetValue(id,out var e))return false;e.User.PhoneNumberConfirmed=true;return true;} }
+    public bool VerifyPhone(Guid id, string code)
+    {
+        lock (gate)
+        {
+            if (!tokens.TryGetValue((id, "phone"), out var issued) || issued.Expires <= DateTime.UtcNow || issued.FailedAttempts >= 5 || !users.TryGetValue(id, out var e)) return false;
+            if (!CryptographicOperations.FixedTimeEquals(System.Text.Encoding.UTF8.GetBytes(issued.Token), System.Text.Encoding.UTF8.GetBytes(code)))
+            { issued.FailedAttempts++; return false; }
+            tokens.Remove((id, "phone")); e.User.PhoneNumberConfirmed = true; return true;
+        }
+    }
 }

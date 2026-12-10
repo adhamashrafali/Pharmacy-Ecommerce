@@ -911,6 +911,9 @@ namespace Pharmacy.DAL.Migrations
                         .HasColumnType("datetime2(3)")
                         .HasDefaultValueSql("(sysutcdatetime())", "DF__ProductRe__Creat__40F9A68C");
 
+                    b.Property<Guid?>("CustomerId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasMaxLength(1000)
@@ -944,6 +947,8 @@ namespace Pharmacy.DAL.Migrations
                     b.HasIndex("OrderId");
 
                     b.HasIndex("ReviewedBy");
+
+                    b.HasIndex(new[] { "CustomerId" }, "IX_ProductRequests_Customer");
 
                     b.HasIndex(new[] { "Status", "CreatedAt" }, "IX_ProductRequests_Queue");
 
@@ -1253,6 +1258,12 @@ namespace Pharmacy.DAL.Migrations
 
             modelBuilder.Entity("Pharmacy.DAL.Entities.ProductRequest", b =>
                 {
+                    b.HasOne("Pharmacy.DAL.Entities.ApplicationUser", "Customer")
+                        .WithMany("ProductRequests")
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_ProductRequests_Customers");
+
                     b.HasOne("Pharmacy.DAL.Entities.Order", "Order")
                         .WithMany("ProductRequests")
                         .HasForeignKey("OrderId")
@@ -1263,6 +1274,8 @@ namespace Pharmacy.DAL.Migrations
                         .WithMany("ReviewedRequests")
                         .HasForeignKey("ReviewedBy")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Customer");
 
                     b.Navigation("Order");
 
@@ -1327,6 +1340,8 @@ namespace Pharmacy.DAL.Migrations
                     b.Navigation("CustomerOrders");
 
                     b.Navigation("DriverOrders");
+
+                    b.Navigation("ProductRequests");
 
                     b.Navigation("ReviewedOrders");
 

@@ -27,6 +27,8 @@ public static class IdentitySeeder
         var db = services.GetRequiredService<PharmacyDbContext>();
         var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger("Pharmacy.IdentitySeeder");
 
+        await EnsureDeliveryZonesAsync(db, cancellationToken);
+
         foreach (var role in new[] { AppRoles.Admin, AppRoles.Pharmacist, AppRoles.Driver, AppRoles.Customer })
         {
             if (await roles.RoleExistsAsync(role)) continue;
@@ -59,6 +61,32 @@ public static class IdentitySeeder
         foreach (var m in memberships) logger.LogWarning("Account {UserId} has {Count} roles and cannot sign in until it has exactly one.", m.Key, m.Count);
         var roleless = await db.Users.CountAsync(u => !db.UserRoles.Any(ur => ur.UserId == u.Id), cancellationToken);
         if (roleless > 0) logger.LogWarning("{Count} account(s) have no role and cannot sign in.", roleless);
+    }
+
+    private static async Task EnsureDeliveryZonesAsync(PharmacyDbContext db, CancellationToken cancellationToken)
+    {
+        var defaults = new[]
+        {
+            (NameAr: "القاهرة", NameEn: "Cairo"),
+            (NameAr: "الجيزة", NameEn: "Giza")
+        };
+
+        foreach (var zone in defaults)
+        {
+            var exists = await db.DeliveryZones.AnyAsync(
+                z => z.NameAr == zone.NameAr || z.NameEn == zone.NameEn, cancellationToken);
+            if (exists) continue;
+
+            db.DeliveryZones.Add(new DeliveryZone
+            {
+                NameAr = zone.NameAr,
+                NameEn = zone.NameEn,
+                Fee = 80m,
+                IsActive = true
+            });
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     private static async Task EnsureAsync(UserManager<ApplicationUser> users, Guid id, string role, string email, string first, string last,

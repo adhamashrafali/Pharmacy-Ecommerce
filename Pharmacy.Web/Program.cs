@@ -76,8 +76,19 @@ namespace Pharmacy.Web
             builder.Services.AddHttpContextAccessor();
             builder.Services.AddDistributedMemoryCache();
             builder.Services.AddMemoryCache();
+            //builder.Services.AddHttpClient(nameof(ConfiguredIdentityDelivery));
+            //builder.Services.AddSingleton<IIdentityDelivery, ConfiguredIdentityDelivery>();
             builder.Services.AddHttpClient(nameof(ConfiguredIdentityDelivery));
-            builder.Services.AddSingleton<IIdentityDelivery, ConfiguredIdentityDelivery>();
+            if (builder.Environment.IsDevelopment())
+            {
+                builder.Services.AddSingleton<DevelopmentIdentityDelivery>();
+                builder.Services.AddSingleton<IIdentityDelivery>(sp => sp.GetRequiredService<DevelopmentIdentityDelivery>());
+            }
+            else builder.Services.AddSingleton<IIdentityDelivery, ConfiguredIdentityDelivery>();
+
+            //builder.Services.AddSingleton<DevelopmentIdentityDelivery>();
+            //builder.Services.AddSingleton<IIdentityDelivery>(sp => sp.GetRequiredService<DevelopmentIdentityDelivery>());
+
             builder.Services.AddSingleton<IPrivateImageStorage, PhysicalPrivateImageStorage>();
             builder.Services.AddSingleton<IFileStorage, LocalFileStorage>();
             builder.Services.AddScoped<IDriverDirectory, DriverDirectory>();

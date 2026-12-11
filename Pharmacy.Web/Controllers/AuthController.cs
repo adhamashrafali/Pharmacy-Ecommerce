@@ -17,7 +17,8 @@ public sealed class AuthController(
     BllAuthenticationService authentication,
     UserManager<ApplicationUser> users,
     SignInManager<ApplicationUser> signIn,
-    UiText ui) : Controller
+    UiText ui,
+    DevelopmentIdentityDelivery? outbox = null) : Controller
 {
     private Guid UserId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
     public static string Landing(string role) => role == AppRoles.Customer ? "/Account" : $"/{role}/Dashboard";
@@ -127,12 +128,28 @@ public sealed class AuthController(
         return View(new PhoneVerificationVm { ReturnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : null });
     }
 
+    //[HttpPost, Authorize]
+    //public async Task<IActionResult> SendPhoneCode(string? returnUrl, CancellationToken cancellationToken)
+    //{
+    //    try
+    //    {
+    //        await authentication.SendPhoneCodeAsync(User.ToActor(), cancellationToken);
+    //        TempData["Message"] = ui.T("تم إرسال رمز التحقق.", "A verification code was sent.");
+    //    }
+    //    catch (BusinessException ex) { TempData["Message"] = ui.T(ex.MessageAr, ex.Message); }
+    //    return RedirectToAction(nameof(PhoneVerification), new { returnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : null });
+    //}
     [HttpPost, Authorize]
     public async Task<IActionResult> SendPhoneCode(string? returnUrl, CancellationToken cancellationToken)
     {
         try
         {
             await authentication.SendPhoneCodeAsync(User.ToActor(), cancellationToken);
+
+            // Development only: show the code that was "sent" (outbox is null outside Development).
+            var phone = (await users.FindByIdAsync(UserId.ToString()))?.PhoneNumber;
+            if (phone is not null && outbox?.LastSms(phone) is { } text) TempData["DemoPhoneCode"] = text;
+
             TempData["Message"] = ui.T("تم إرسال رمز التحقق.", "A verification code was sent.");
         }
         catch (BusinessException ex) { TempData["Message"] = ui.T(ex.MessageAr, ex.Message); }

@@ -51,5 +51,9 @@
             <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
             <button class="btn btn-outline-primary mt-3">@Ui.T("إرسال رمز التحقق", "Send verification code")</button>
         </form>
+        @if (TempData["DemoPhoneCode"] is string demoCode)
+        {
+            <p class="alert alert-info">Development outbox only — no SMS sent: <bdi>@demoCode</bdi></p>
+        }
     }
 </section>

@@ -42,46 +42,56 @@ public sealed class ReferenceDataService : IReferenceDataService
         return new ReferenceDataDto(categoryDtos, brandDtos, zoneDtos);
     }
 
-    public Task<CategoryDto> CreateCategoryAsync(ActorDto actor, CategoryInputDto input, CancellationToken cancellationToken = default)
+    public async Task<CategoryDto> CreateCategoryAsync(ActorDto actor, CategoryInputDto input, CancellationToken cancellationToken = default)
     {
-        // TODO 1: Require Admin; validate Category input using DAL lengths (category/brand names200; zone names150) and valid nonnegative zone fee.
-        // TODO 2: Prepare new Category with generated int ID; check unique Brand.Name or zone bilingual names as applicable.
-        // TODO 3: Preserve Category ParentId/descriptions/DisplayOrder absent from the existing form; never overwrite them with invented values.
-        // TODO 4: Save supported fields/activity without deleting historical references; return the updated typed DTO.
-        // Forward cancellationToken to all EF/IO operations; use BusinessException for expected failures.
-        throw new NotImplementedException("ReferenceDataService.CreateCategoryAsync is not implemented.");
+        await RequireAdminAsync(actor, cancellationToken);
+        var (nameAr, nameEn) = ValidateCategoryInput(input);
+        // ParentId / descriptions / DisplayOrder are not part of the form, so they keep their defaults.
+        var category = new Category { NameAr = nameAr, NameEn = nameEn, IsActive = input.IsActive };
+        _db.Categories.Add(category);
+        await SaveReferenceAsync(cancellationToken);
+        return ToCategoryDto(category);
     }
 
-    public Task<CategoryDto> UpdateCategoryAsync(ActorDto actor, int id, CategoryInputDto input, CancellationToken cancellationToken = default)
+    public async Task<CategoryDto> UpdateCategoryAsync(ActorDto actor, int id, CategoryInputDto input, CancellationToken cancellationToken = default)
     {
-        // TODO 1: Require Admin; validate Category input using DAL lengths (category/brand names200; zone names150) and valid nonnegative zone fee.
-        // TODO 2: Load existing Category or raise NotFound; check unique Brand.Name or zone bilingual names as applicable.
-        // TODO 3: Preserve Category ParentId/descriptions/DisplayOrder absent from the existing form; never overwrite them with invented values.
-        // TODO 4: Save supported fields/activity without deleting historical references; return the updated typed DTO.
-        // Forward cancellationToken to all EF/IO operations; use BusinessException for expected failures.
-        throw new NotImplementedException("ReferenceDataService.UpdateCategoryAsync is not implemented.");
+        await RequireAdminAsync(actor, cancellationToken);
+        if (id <= 0) throw InvalidReference("The category ID is invalid.", "Id");
+        var (nameAr, nameEn) = ValidateCategoryInput(input);
+        var category = await _db.Categories.SingleOrDefaultAsync(c => c.Id == id, cancellationToken);
+        if (category is null) throw new BusinessException(BusinessError.NotFound, "The category was not found.", "القسم غير موجود.");
+        // Only the fields on the form change; ParentId, descriptions and DisplayOrder are preserved.
+        category.NameAr = nameAr;
+        category.NameEn = nameEn;
+        category.IsActive = input.IsActive;
+        await SaveReferenceAsync(cancellationToken);
+        return ToCategoryDto(category);
     }
 
-    public Task<BrandDto> CreateBrandAsync(ActorDto actor, BrandInputDto input, CancellationToken cancellationToken = default)
+    public async Task<BrandDto> CreateBrandAsync(ActorDto actor, BrandInputDto input, CancellationToken cancellationToken = default)
     {
-        // TODO 1: Require Admin; validate Brand input using DAL lengths (category/brand names200; zone names150) and valid nonnegative zone fee.
-        // TODO 2: Prepare new Brand with generated int ID; check unique Brand.Name or zone bilingual names as applicable.
-        // TODO 3: Preserve Category ParentId/descriptions/DisplayOrder absent from the existing form; never overwrite them with invented values.
-        // TODO 4: Save supported fields/activity without deleting historical references; return the updated typed DTO.
-        // Forward cancellationToken to all EF/IO operations; use BusinessException for expected failures.
-        throw new NotImplementedException("ReferenceDataService.CreateBrandAsync is not implemented.");
+        await RequireAdminAsync(actor, cancellationToken);
+        var name = ValidateBrandInput(input);
+        await EnsureBrandNameAvailableAsync(name, null, cancellationToken);
+        var brand = new Brand { Name = name, IsActive = input.IsActive };
+        _db.Brands.Add(brand);
+        await SaveReferenceAsync(cancellationToken);
+        return new BrandDto(brand.Id, brand.Name, brand.IsActive);
     }
 
-    public Task<BrandDto> UpdateBrandAsync(ActorDto actor, int id, BrandInputDto input, CancellationToken cancellationToken = default)
+    public async Task<BrandDto> UpdateBrandAsync(ActorDto actor, int id, BrandInputDto input, CancellationToken cancellationToken = default)
     {
-        // TODO 1: Require Admin; validate Brand input using DAL lengths (category/brand names200; zone names150) and valid nonnegative zone fee.
-        // TODO 2: Load existing Brand or raise NotFound; check unique Brand.Name or zone bilingual names as applicable.
-        // TODO 3: Preserve Category ParentId/descriptions/DisplayOrder absent from the existing form; never overwrite them with invented values.
-        // TODO 4: Save supported fields/activity without deleting historical references; return the updated typed DTO.
-        // Forward cancellationToken to all EF/IO operations; use BusinessException for expected failures.
-        throw new NotImplementedException("ReferenceDataService.UpdateBrandAsync is not implemented.");
+        await RequireAdminAsync(actor, cancellationToken);
+        if (id <= 0) throw InvalidReference("The brand ID is invalid.", "Id");
+        var name = ValidateBrandInput(input);
+        var brand = await _db.Brands.SingleOrDefaultAsync(b => b.Id == id, cancellationToken);
+        if (brand is null) throw new BusinessException(BusinessError.NotFound, "The brand was not found.", "العلامة التجارية غير موجودة.");
+        await EnsureBrandNameAvailableAsync(name, id, cancellationToken);
+        brand.Name = name;
+        brand.IsActive = input.IsActive;
+        await SaveReferenceAsync(cancellationToken);
+        return new BrandDto(brand.Id, brand.Name, brand.IsActive);
     }
-
     public async Task<DeliveryZoneDto> CreateDeliveryZoneAsync(ActorDto actor, DeliveryZoneInputDto input, CancellationToken cancellationToken = default)
     {
         await RequireAdminAsync(actor, cancellationToken);
@@ -160,4 +170,44 @@ public sealed class ReferenceDataService : IReferenceDataService
 
     private static BusinessException Forbidden() =>
         new(BusinessError.Forbidden, "This operation is not permitted.", "غير مصرح بهذا الإجراء.");
+    private static (string NameAr, string NameEn) ValidateCategoryInput(CategoryInputDto input)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        var nameAr = input.NameAr?.Trim() ?? "";
+        var nameEn = input.NameEn?.Trim() ?? "";
+        if (nameAr.Length is 0 or > 200 || nameEn.Length is 0 or > 200)
+            throw InvalidReference("Enter Arabic and English category names of at most 200 characters.", "Name");
+        return (nameAr, nameEn);
+    }
+
+    private static string ValidateBrandInput(BrandInputDto input)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        var name = input.Name?.Trim() ?? "";
+        if (name.Length is 0 or > 200) throw InvalidReference("Enter a brand name of at most 200 characters.", "Name");
+        return name;
+    }
+
+    private async Task EnsureBrandNameAvailableAsync(string name, int? exceptId, CancellationToken cancellationToken)
+    {
+        var query = _db.Brands.AsNoTracking().Where(b => !exceptId.HasValue || b.Id != exceptId.Value);
+        if (await query.AnyAsync(b => b.Name == name, cancellationToken))
+            throw new BusinessException(BusinessError.Validation, "A brand with this name already exists.", "توجد علامة تجارية بهذا الاسم بالفعل.", "Name");
+    }
+
+    private async Task SaveReferenceAsync(CancellationToken cancellationToken)
+    {
+        try { await _db.SaveChangesAsync(cancellationToken); }
+        catch (DbUpdateException)
+        {
+            throw new BusinessException(BusinessError.RuleViolation, "The item could not be saved because its name is already in use or it is referenced by existing data.",
+                "تعذر الحفظ لأن الاسم مستخدم أو لارتباطه ببيانات موجودة.");
+        }
+    }
+
+    private static CategoryDto ToCategoryDto(Category c) =>
+        new(c.Id, c.NameAr, c.NameEn, c.IsActive, c.ParentId, c.DescriptionAr, c.DescriptionEn, c.DisplayOrder);
+
+    private static BusinessException InvalidReference(string message, string? field = null) =>
+        new(BusinessError.Validation, message, "تحقق من البيانات المدخلة.", field);
 }

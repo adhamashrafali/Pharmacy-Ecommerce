@@ -50,6 +50,25 @@ namespace Pharmacy.Web
                 options.AccessDeniedPath = "/Auth/AccessDenied";
                 options.ExpireTimeSpan = TimeSpan.FromHours(1);
                 options.SlidingExpiration = true;
+
+                // A POST (e.g. "add to cart") cannot be replayed with a GET after sign-in, so return to the page the user came from.
+                var defaultRedirectToLogin = options.Events.OnRedirectToLogin;
+                options.Events.OnRedirectToLogin = context =>
+                {
+                    var request = context.Request;
+                    var isAjax = request.Headers["X-Requested-With"] == "XMLHttpRequest";
+                    if (isAjax || HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method))
+                        return defaultRedirectToLogin(context);
+
+                    var target = "/";
+                    if (Uri.TryCreate(request.Headers.Referer.ToString(), UriKind.Absolute, out var referer)
+                        && string.Equals(referer.Authority, request.Host.ToString(), StringComparison.OrdinalIgnoreCase))
+                        target = referer.PathAndQuery;
+
+                    context.Response.Redirect($"{options.LoginPath.Value}?{options.ReturnUrlParameter}={Uri.EscapeDataString(target)}");
+                    return Task.CompletedTask;
+                };
+
                 // Runs on every request: a disabled account, changed role or rotated security stamp ends the session immediately.
                 options.Events.OnValidatePrincipal = async context =>
                 {
@@ -78,17 +97,39 @@ namespace Pharmacy.Web
             builder.Services.AddMemoryCache();
             //builder.Services.AddHttpClient(nameof(ConfiguredIdentityDelivery));
             //builder.Services.AddSingleton<IIdentityDelivery, ConfiguredIdentityDelivery>();
+            //builder.Services.AddHttpClient(nameof(ConfiguredIdentityDelivery));
+            //if (builder.Environment.IsDevelopment())
+            //{
+            //    builder.Services.AddSingleton<DevelopmentIdentityDelivery>();
+            //    builder.Services.AddSingleton<IIdentityDelivery>(sp => sp.GetRequiredService<DevelopmentIdentityDelivery>());
+            //}
+            //else builder.Services.AddSingleton<IIdentityDelivery, ConfiguredIdentityDelivery>();
+
+
+
+            /////////
             builder.Services.AddHttpClient(nameof(ConfiguredIdentityDelivery));
-            if (builder.Environment.IsDevelopment())
+            if (builder.Environment.IsDevelopment() || builder.Configuration.GetValue<bool>("Features:DevelopmentDelivery"))
             {
                 builder.Services.AddSingleton<DevelopmentIdentityDelivery>();
                 builder.Services.AddSingleton<IIdentityDelivery>(sp => sp.GetRequiredService<DevelopmentIdentityDelivery>());
             }
             else builder.Services.AddSingleton<IIdentityDelivery, ConfiguredIdentityDelivery>();
+            //////////////
+            ///
 
             //builder.Services.AddSingleton<DevelopmentIdentityDelivery>();
             //builder.Services.AddSingleton<IIdentityDelivery>(sp => sp.GetRequiredService<DevelopmentIdentityDelivery>());
 
+
+            ////////////
+            //if (builder.Environment.IsDevelopment() || builder.Configuration.GetValue<bool>("Features:DevelopmentDelivery"))
+            //{
+            //    builder.Services.AddSingleton<DevelopmentIdentityDelivery>();
+            //    builder.Services.AddSingleton<IIdentityDelivery>(sp => sp.GetRequiredService<DevelopmentIdentityDelivery>());
+            //}
+            //else builder.Services.AddSingleton<IIdentityDelivery, ConfiguredIdentityDelivery>();
+            ///////////////
             builder.Services.AddSingleton<IPrivateImageStorage, PhysicalPrivateImageStorage>();
             builder.Services.AddSingleton<IFileStorage, LocalFileStorage>();
             builder.Services.AddScoped<IDriverDirectory, DriverDirectory>();
@@ -102,8 +143,19 @@ namespace Pharmacy.Web
             await using (var scope = app.Services.CreateAsyncScope())
             {
                 var seed = scope.ServiceProvider.GetRequiredService<IOptions<SeedOptions>>().Value;
-                if (!app.Environment.IsDevelopment()) seed.DemoAccounts = false;
+                //////////////////////
+                //var allowDemo = builder.Configuration.GetValue<bool>("Seed:AllowDemoInProduction");
+                //if (!app.Environment.IsDevelopment() && !allowDemo) seed.DemoAccounts = false;
+                /////////////////
+                //if (!app.Environment.IsDevelopment()) seed.DemoAccounts = false;
+              //await IdentitySeeder.SeedAsync(scope.ServiceProvider, seed);
+
+                ////////
+                var allowDemo = builder.Configuration.GetValue<bool>("Seed:AllowDemoInProduction");
+                if (!app.Environment.IsDevelopment() && !allowDemo) seed.DemoAccounts = false;
                 await IdentitySeeder.SeedAsync(scope.ServiceProvider, seed);
+                /////////
+
             }
 
             // Configure the HTTP request pipeline.
@@ -113,6 +165,17 @@ namespace Pharmacy.Web
                 // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
                 app.UseHsts();
             }
+
+            //if (builder.Configuration.GetValue<bool>("Diagnostics:ShowErrors"))
+            //{
+            //    app.UseDeveloperExceptionPage();
+            //}
+            //else if (!app.Environment.IsDevelopment())
+            //{
+            //    app.UseExceptionHandler("/Home/Error");
+            //    app.UseHsts();
+            //}
+
 
             app.UseHttpsRedirection();
             app.UseRouting();
